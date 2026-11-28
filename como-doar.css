@@ -1,0 +1,139 @@
+/* como-doar.css - estilos da página "Como doar"
+   Casa com como-doar.php (classes cd-*) e como-doar.js (estado via aria-* e classes).
+   Usa as variáveis e classes globais do site: --vermelho, --rosa, --fundo, --borda,
+   --cinza, --texto, .card, .btn, .claro, .tag, .cinza, .pequeno. */
+
+html { scroll-behavior: smooth; }
+
+/* link "Como doar" do menu principal fica destacado nessa página */
+.topo nav a[aria-current] { color: var(--vermelho); font-weight: 600; border-bottom: 2px solid var(--vermelho); }
+
+/* ----- entrada suave ao rolar (só quando o JS está ativo) ----- */
+.js .revelar { opacity: 0; transform: translateY(20px); transition: opacity .6s ease, transform .6s ease; transition-delay: calc(var(--i, 0) * 80ms); }
+.js .revelar.visivel { opacity: 1; transform: none; }
+
+/* ----- início ----- */
+.cd-hero { position: relative; padding: 40px 0 8px; }
+.cd-hero h1 { margin-top: 12px; }
+.cd-hero p { max-width: 600px; margin: 0; font-size: 1.15rem; }
+.cd-flutua { position: absolute; right: 10px; top: 20px; width: 72px; height: 72px; animation: cd-flutuar 4s ease-in-out infinite; }
+@keyframes cd-flutuar { 50% { transform: translateY(-12px); } }
+
+/* ----- menu da página (preso no topo ao rolar) ----- */
+.cd-subnav { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; overflow-x: auto; margin-top: 24px; padding: 10px 0; background: var(--fundo); scrollbar-width: thin; }
+.cd-subnav a { flex: none; padding: 8px 14px; border: 1px solid var(--borda); border-radius: 99px; background: #fff; font-size: .9rem; transition: background .2s, color .2s, border-color .2s; }
+.cd-subnav a[aria-current] { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
+
+/* ----- seções ----- */
+.cd-sec { margin-top: 48px; scroll-margin-top: 72px; }
+.cd-sec h2 { margin: 0 0 6px; }
+.cd-sec > p { margin: 0 0 20px; }
+.cd-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 20px; }
+.cd-cab p { margin: 0; }
+
+/* ----- ícone redondo (cartões e passos) ----- */
+.cd-icone { flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--rosa); color: var(--vermelho); }
+
+/* ----- cartões que viram ----- */
+.cd-cartoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: req; }
+.cd-cartoes > div { display: flex; counter-increment: req; }
+.cd-flip { flex: 1; display: grid; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; perspective: 900px; transition: transform .25s; }
+.cd-flip:hover { transform: translateY(-4px); }
+.cd-flip:focus-visible { outline: 3px solid var(--vermelho); outline-offset: 4px; border-radius: 16px; }
+/* as duas faces ocupam a mesma célula: a altura é a da face maior, sem altura fixa */
+.cd-flip-in { display: grid; transform-style: preserve-3d; transition: transform .6s; }
+.cd-flip[aria-pressed="true"] .cd-flip-in { transform: rotateY(180deg); }
+.cd-face { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 6px; min-height: 250px; padding: 24px; border-radius: 16px; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .6s, box-shadow .25s, border-color .25s; }
+.cd-frente { position: relative; background: #fff; border: 1px solid var(--borda); color: var(--texto); box-shadow: 0 1px 2px rgba(60, 20, 20, .05); }
+.cd-flip:hover .cd-frente { border-color: #E9B7BF; box-shadow: 0 10px 24px rgba(179, 18, 46, .12); }
+.cd-frente::after { content: counter(req, decimal-leading-zero); position: absolute; top: 24px; right: 24px; font: 600 .85rem "Space Grotesk", sans-serif; letter-spacing: .05em; color: #CDBFBA; }
+.cd-verso { background: linear-gradient(160deg, var(--vermelho), #8E0E24); color: #fff; line-height: 1.55; transform: rotateY(180deg); box-shadow: 0 10px 24px rgba(179, 18, 46, .2); }
+.cd-verso > span:not(.cd-dica) { font-size: .95rem; }
+.cd-icone { box-shadow: 0 0 0 5px rgba(179, 18, 46, .06); }
+.cd-num { margin-top: 12px; font: 700 2.6rem/1 "Space Grotesk", sans-serif; color: var(--vermelho); }
+.cd-rotulo { color: var(--cinza); }
+.cd-titulo { font-size: 1.05rem; }
+.cd-dica { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--borda); font-size: .85rem; color: var(--cinza); }
+.cd-verso .cd-dica { border-top-color: rgba(255, 255, 255, .25); color: #F5C9D0; }
+
+/* ----- intervalo entre doações ----- */
+.cd-intervalo { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px 48px; }
+.cd-seg { grid-column: 1 / -1; justify-self: start; display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: #F0E6E2; }
+.cd-seg button { min-height: 40px; padding: 0 18px; border: 0; border-radius: 9px; background: none; color: var(--cinza); font: 600 15px Inter, sans-serif; cursor: pointer; transition: background .2s, color .2s; }
+.cd-seg button[aria-pressed="true"] { background: #fff; color: var(--vermelho); box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+.cd-seg button:focus-visible { outline: 3px solid var(--vermelho); outline-offset: 2px; }
+.cd-info > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.cd-grande { font: 700 4rem/1 "Space Grotesk", sans-serif; color: var(--vermelho); }
+.cd-gotas { margin: 10px 0; }
+.cd-gotas svg { width: 32px; height: 32px; margin-right: 4px; vertical-align: middle; transition: opacity .3s; }
+.cd-gotas svg.off { opacity: .2; }
+.cd-calc label { display: block; font-weight: 600; }
+.cd-calc input { display: block; width: 100%; max-width: 260px; min-height: 44px; margin-top: 6px; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 10px; background: #fff; color: var(--texto); font: inherit; }
+.cd-calc input:focus-visible { outline: 3px solid var(--vermelho); outline-offset: 2px; }
+.cd-resultado { margin: 14px 0 0; padding: 14px 16px; border: 1px dashed #CDBFBA; border-radius: 10px; background: var(--fundo); line-height: 1.5; }
+.cd-resultado.ok { background: #E8F5EC; border: 1px solid #9BD1AB; color: #17502A; }
+.cd-resultado.alerta { background: var(--rosa); border: 1px solid #F2B8C0; color: #5C0A18; }
+
+/* ----- checklist ----- */
+.cd-prog-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.cd-prog { height: 10px; border-radius: 99px; background: #F0E6E2; overflow: hidden; }
+.cd-prog span { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--vermelho); transition: width .4s, background .4s; }
+.completo .cd-prog span { background: #2E8B57; }
+.cd-itens { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 18px; }
+.cd-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--borda); border-radius: 12px; background: #fff; line-height: 1.4; cursor: pointer; transition: background .2s, border-color .2s; }
+.cd-item input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--vermelho); }
+.cd-item.on { background: var(--rosa); border-color: var(--vermelho); }
+
+/* ----- quando adiar (accordion) ----- */
+.cd-acc { margin-bottom: 10px; border: 1px solid var(--borda); border-radius: 14px; background: #fff; }
+.cd-acc[open] { border-color: var(--vermelho); }
+.cd-acc summary { display: flex; align-items: center; gap: 12px; padding: 16px 20px; font: 600 1.05rem "Space Grotesk", sans-serif; list-style: none; cursor: pointer; }
+.cd-acc summary::-webkit-details-marker { display: none; }
+.cd-acc summary:focus-visible { outline: 3px solid var(--vermelho); outline-offset: 2px; border-radius: 14px; }
+.cd-acc summary > span:first-child { flex: 1 1 0; min-width: 0; }
+.cd-acc summary .tag { flex: none; white-space: nowrap; }
+.cd-acc summary::after { content: "+"; flex: none; font-size: 1.5rem; line-height: 1; color: var(--vermelho); }
+.cd-acc[open] summary::after { content: "–"; }
+.cd-acc-corpo { margin: 0; padding: 0 20px 18px; color: var(--cinza); line-height: 1.7; }
+
+/* ----- como funciona (passo a passo) ----- */
+.cd-trilha { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 24px; }
+.cd-linha { position: absolute; top: 20px; left: 16.66%; right: 16.66%; height: 4px; border-radius: 99px; background: #F0E6E2; }
+.cd-linha b { display: block; width: calc(var(--p, 0) * 100%); height: 100%; border-radius: 99px; background: var(--vermelho); transition: width .4s; }
+.cd-trilha button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--cinza); font: 600 .95rem Inter, sans-serif; cursor: pointer; }
+.cd-trilha button:focus-visible { outline: 3px solid var(--vermelho); outline-offset: 4px; border-radius: 12px; }
+.cd-trilha button span { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 2px solid #E0D3CE; border-radius: 50%; background: #fff; font: 700 1.1rem "Space Grotesk", sans-serif; transition: background .3s, border-color .3s, color .3s; }
+.cd-trilha button.feito span { border-color: var(--vermelho); color: var(--vermelho); }
+.cd-trilha button[aria-selected="true"] { color: var(--texto); }
+.cd-trilha button[aria-selected="true"] span { border-color: var(--vermelho); background: var(--vermelho); color: #fff; }
+.cd-painel { display: flex; align-items: center; gap: 20px; padding: 22px; border-radius: 12px; background: var(--fundo); }
+.cd-painel[hidden] { display: none; }
+.cd-painel h3 { margin: 0 0 4px; }
+.cd-passos-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.cd-passos-nav .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ----- fechamento ----- */
+.cd-cta { padding: 32px 20px; text-align: center; }
+.cd-cta p { margin: 0 0 20px; }
+.cd-cta-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.cd-aviso { max-width: 720px; margin: 20px auto 0; text-align: center; line-height: 1.6; }
+
+/* tablet */
+@media (max-width: 900px) {
+  .cd-cartoes { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* celular */
+@media (max-width: 560px) {
+  .cd-cartoes { grid-template-columns: 1fr; }
+  .cd-flutua { width: 44px; height: 44px; right: 0; }
+  .cd-grande { font-size: 3.2rem; }
+  .cd-painel { flex-direction: column; align-items: flex-start; gap: 12px; }
+}
+
+/* quem prefere menos movimento no sistema não vê as animações */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+  html { scroll-behavior: auto; }
+  .js .revelar { opacity: 1; transform: none; }
+}

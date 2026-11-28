@@ -19,7 +19,7 @@
   <nav>
     <a href="index.php">Campanhas</a>
     <a href="#">Hemocentros</a>
-    <a href="#">Como doar</a>
+    <a href="como-doar.php"<?= ($pagina ?? '') === 'como-doar' ? ' aria-current="page"' : '' ?>>Como doar</a>
     <a class="btn" href="login.php">Entrar</a>
   </nav>
 </header>

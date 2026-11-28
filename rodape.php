@@ -10,6 +10,7 @@
     <p class="descricao">Campanhas de doação de sangue, mais perto de você.</p>
     <nav>
       <a href="index.php">Campanhas</a>
+      <a href="como-doar.php">Como doar</a>
       <a href="termos.php#termos">Termos de Uso</a>
       <a href="termos.php#privacidade">Política de Privacidade</a>
     </nav>

@@ -53,13 +53,4 @@ include 'topo.php';
   </div>
 </section>
 
-<section>
-  <h2>Como funciona</h2>
-  <div class="grid menor">
-    <div class="card"><h3>1. Escolha</h3><p class="cinza">Filtre por cidade, data e unidade participante.</p></div>
-    <div class="card"><h3>2. Inscreva-se</h3><p class="cinza">Reserve um horário com seus dados básicos.</p></div>
-    <div class="card"><h3>3. Receba lembretes</h3><p class="cinza">Aviso por e-mail antes do dia da campanha.</p></div>
-  </div>
-</section>
-
 <?php include 'rodape.php'; ?>
