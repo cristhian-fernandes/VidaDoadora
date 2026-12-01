@@ -21,12 +21,14 @@ nav a:not(.btn){color:var(--texto);text-decoration:none;font-weight:500}
 /* componentes */
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border:0;border-radius:10px;background:var(--vermelho);color:#fff;font:600 15px Inter,sans-serif;text-decoration:none;cursor:pointer}
 .btn:hover{background:var(--escuro);color:#fff}
-.card{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:20px}
+.card{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:20px; margin-top: 30px;}
 .tag{align-self:flex-start;background:var(--rosa);color:#8A0F24;border-radius:99px;padding:2px 10px;font:600 12px Inter,sans-serif}
 .barra{height:8px;border-radius:99px;background:#F0E6E2}
 .barra span{display:block;height:100%;border-radius:99px;background:var(--vermelho)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
 .grid.menor{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+/* campanhas: o card mantém o mesmo tamanho mesmo sozinho ou em dois (auto-fill não estica) */
+.grid.campanhas{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 
 /* formulários */
 form.card{display:flex;flex-direction:column;gap:14px}
@@ -226,4 +228,72 @@ label.cd-item.on{border-color:var(--vermelho);background:var(--rosa);transform:t
   .cd-flip,.cd-flip-in,.js .revelar,.cd-prog span,.cd-linha b,.cd-gotas svg,.cd-trilha button span{transition:none!important}
   .cd-flutua,.cd-painel,.cd-acc-corpo{animation:none!important}
   .js .revelar{transform:none}
+}
+
+/* selo, mensagens e etapas */
+.selo{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#E4F4EA;color:#14532D;font:600 12px Inter,sans-serif}
+.erros{padding:12px 14px;border:1px solid #F3C2C8;border-radius:10px;background:#FDECEC;color:#7A1020;font-size:.9rem}
+.erros ul{margin:6px 0 0;padding-left:20px}
+.sucesso{border-color:#9AD2AE;background:#F4FBF6}
+.sucesso h2{margin-top:0}
+.resumo{list-style:none;margin:0 0 12px;padding:0}
+.resumo li{padding:8px 0;border-bottom:1px solid var(--borda)}
+.resumo li strong{display:block;font-size:.85rem;font-weight:500;color:var(--cinza)}
+.etapas{counter-reset:etapa;list-style:none;margin:16px 0;padding:0}
+.etapas li{position:relative;padding:0 0 16px 40px;font-weight:600}
+.etapas li::before{counter-increment:etapa;content:counter(etapa);position:absolute;left:0;top:-2px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#F0E6E2;color:var(--cinza);font-size:.85rem}
+.etapas li.feita::before{content:"✓";background:#237A4B;color:#fff}
+.etapas small{display:block;font-weight:400;color:var(--cinza)}
+input[type=file]{padding:7px 10px;color:var(--cinza);font:15px Inter,sans-serif;cursor:pointer}
+input[type=file]::file-selector-button{margin-right:12px;padding:8px 14px;border:0;border-radius:8px;background:var(--rosa);color:#8A0F24;font:600 14px Inter,sans-serif;cursor:pointer}
+input[type=file]:hover::file-selector-button{background:#F8D4D9}
+
+/* escolha de horário */
+fieldset{min-width:0;margin:0;padding:0;border:0}
+legend{margin-bottom:8px;padding:0;font-weight:600}
+.unidade-horarios{margin-bottom:14px}
+.horas{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.hora{position:relative;flex:0 0 auto}
+.hora input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+.hora span{display:flex;flex-direction:column;align-items:center;min-width:84px;padding:8px 12px;border:1px solid #CDBFBA;border-radius:10px;background:#fff;font-weight:600}
+.hora small{font-size:.75rem;font-weight:400;color:var(--cinza)}
+.hora input:checked + span{border-color:var(--vermelho);background:var(--vermelho);color:#fff}
+.hora input:checked + span small{color:#fff}
+.hora input:focus-visible + span{outline:3px solid #E58A98;outline-offset:2px}
+.hora input:disabled{cursor:not-allowed}
+.hora input:disabled + span{background:#F3EEEC;color:#8A7F7C}
+
+/* setinha de voltar */
+.voltar{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-top:4px;border-radius:50%;color:var(--cinza);transition:color .2s,background .2s}
+.voltar svg{transition:transform .2s}
+.voltar:hover{background:var(--rosa);color:var(--vermelho)}
+.voltar:hover svg{transform:translateX(-4px)}
+.voltar:focus-visible{outline:3px solid #E58A98;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.voltar,.voltar svg{transition:none}}
+
+/* sobre nós (página inicial): faixa de largura total, imagem some no fundo creme */
+.container:has(+ .sobre){flex:none;padding-bottom:0}
+.sobre-fim{flex:1}
+.sobre{position:relative;overflow:hidden;margin-top:24px}
+.sobre::before{content:"";position:absolute;inset:8% 0 8% 44%;background:url("imagens/sobre-fundo.jpg") right center/cover no-repeat;pointer-events:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14%,rgba(0,0,0,.75) 28%,#000 42%),linear-gradient(180deg,transparent 0,rgba(0,0,0,.25) 10%,rgba(0,0,0,.75) 22%,#000 34%,#000 66%,rgba(0,0,0,.75) 78%,rgba(0,0,0,.25) 90%,transparent 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14%,rgba(0,0,0,.75) 28%,#000 42%),linear-gradient(180deg,transparent 0,rgba(0,0,0,.25) 10%,rgba(0,0,0,.75) 22%,#000 34%,#000 66%,rgba(0,0,0,.75) 78%,rgba(0,0,0,.25) 90%,transparent 100%);
+  mask-composite:intersect}
+.sobre-conteudo{position:relative;max-width:1120px;margin:0 auto;padding:88px 24px}
+.sobre-texto{max-width:560px;text-align:left}
+.sobre-etiqueta{display:inline-block;margin-bottom:14px;padding:2px 12px;border-radius:99px;background:var(--rosa);color:#8A0F24;font:600 12px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.sobre .sobre-texto h2{margin:0 0 16px;font-size:2.2rem;line-height:1.15}
+.sobre-texto p{margin:0 0 14px;line-height:1.7}
+.sobre-lead{font-size:1.1rem}
+.sobre-pilares{margin:26px 0 30px;padding:0;list-style:none;display:flex;flex-direction:column;gap:18px}
+.sobre-pilares li{display:flex;align-items:flex-start;gap:14px}
+.sobre-icone{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:var(--rosa);color:var(--vermelho)}
+.sobre-pilares strong{display:block;margin-bottom:2px;font:600 1.05rem "Space Grotesk",sans-serif}
+.sobre-pilares span.cinza{display:block;line-height:1.55}
+.sobre-botoes{display:flex;flex-wrap:wrap;gap:12px}
+@media (max-width:720px){
+  .sobre::before{inset:0;opacity:.14;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 25%,#000 75%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 25%,#000 75%,transparent 100%);-webkit-mask-composite:source-over;mask-composite:add}
+  .sobre-conteudo{padding:56px 24px}
+  .sobre .sobre-texto h2{font-size:1.7rem}
 }
