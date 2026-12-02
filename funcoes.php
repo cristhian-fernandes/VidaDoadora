@@ -24,6 +24,18 @@ function so_numeros($texto) {
   return preg_replace('/\D/', '', $texto);
 }
 
+// Lê uma data "aaaa-mm-dd" (como vem do campo de data). Devolve null se for inválida (ex.: 2026-02-31).
+function data_valida($texto) {
+  $data = DateTimeImmutable::createFromFormat('!Y-m-d', $texto);
+  return ($data && $data->format('Y-m-d') === $texto) ? $data : null;
+}
+
+// Lê uma hora "hh:mm" (como vem do campo de hora). Devolve null se for inválida.
+function hora_valida($texto) {
+  $hora = DateTimeImmutable::createFromFormat('!H:i', $texto);
+  return ($hora && $hora->format('H:i') === $texto) ? $hora : null;
+}
+
 // Confere os dígitos verificadores do CPF.
 function cpf_valido($cpf) {
   $cpf = so_numeros($cpf);
@@ -62,4 +74,30 @@ function email_institucional($email) {
              'yahoo.com.br', 'icloud.com', 'bol.com.br', 'uol.com.br'];
   $dominio = strtolower(substr(strrchr($email, '@'), 1));
   return !in_array($dominio, $gratis);
+}
+
+
+// Proteção dos formulários que alteram dados (cancelar, remarcar): o formulário leva
+// um código guardado na sessão, e só aceitamos o envio se o código voltar igual.
+function csrf_token() {
+  if (empty($_SESSION['csrf'])) {
+    $_SESSION['csrf'] = bin2hex(random_bytes(16));
+  }
+  return $_SESSION['csrf'];
+}
+
+function csrf_ok() {
+  return isset($_SESSION['csrf'], $_POST['csrf']) && is_string($_POST['csrf'])
+      && hash_equals($_SESSION['csrf'], $_POST['csrf']);
+}
+
+
+// Guarda quem entrou na sessão (usado no login e logo depois de criar a conta).
+// O topo.php usa isso para mostrar a foto do usuário no lugar do botão Entrar.
+function entrar_na_conta($id, $nome, $perfil, $foto = null) {
+  if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+  }
+  session_regenerate_id(true);   // novo código de sessão a cada entrada
+  $_SESSION['usuario'] = ['id' => (int) $id, 'nome' => $nome, 'perfil' => $perfil, 'foto' => $foto];
 }

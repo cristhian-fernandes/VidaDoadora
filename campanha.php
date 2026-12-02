@@ -4,6 +4,15 @@ include 'funcoes.php';
 
 $id   = (int) ($_GET['id'] ?? 0);
 $camp = $campanhas[$id] ?? null;
+// campanha encerrada ou que já terminou some do site (mesma resposta de "não encontrada")
+if ($camp && !campanha_em_andamento($camp)) {
+  $camp = null;
+}
+
+// Só doador logado se inscreve (a inscrição fica em tb_inscricoes, ligada ao usuário).
+$logado     = !empty($_SESSION['usuario']);
+$eh_doador  = $logado && $_SESSION['usuario']['perfil'] === 'doador';
+$id_usuario = $logado ? (int) $_SESSION['usuario']['id'] : 0;
 
 $erros      = [];
 $confirmada = null;   // guarda o resumo quando a inscrição dá certo
@@ -11,42 +20,59 @@ $confirmada = null;   // guarda o resumo quando a inscrição dá certo
 if (!$camp) {
   http_response_code(404);
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  $nome   = campo('nome');
-  $email  = campo('email');
   $escolha = campo('horario');   // vem como "unidade-horario", ex.: "0-2"
 
-  if ($camp['status'] != 'Aberta') {
-    $erros[] = 'As inscrições desta campanha ainda não estão abertas.';
-  }
-  if (strlen($nome) < 3) {
-    $erros[] = 'Informe seu nome completo.';
-  }
-  if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $erros[] = 'Informe um e-mail válido.';
-  }
+  if (!$eh_doador) {
+    $erros[] = 'Entre na sua conta de doador para se inscrever.';
+  } elseif (!csrf_ok()) {
+    $erros[] = 'Não foi possível confirmar a ação. Atualize a página e tente de novo.';
+  } else {
+    $minhas = inscricoes_do_usuario($pdo, $campanhas, $id_usuario);
 
-  $partes  = explode('-', $escolha);
-  $u       = $partes[0];
-  $h       = $partes[1] ?? '';
-  $horario = $camp['unidades'][$u]['horarios'][$h] ?? null;
+    if ($camp['status'] != 'Aberta') {
+      $erros[] = 'As inscrições desta campanha ainda não estão abertas.';
+    }
+    if (inscricao_confirmada_na_campanha($minhas, $id)) {
+      $erros[] = 'Você já tem uma inscrição nesta campanha. Para trocar o horário, use Remarcar em Minhas inscrições.';
+    }
 
-  if ($horario === null) {
-    $erros[] = 'Escolha um horário.';
-  } elseif ($horario['vagas'] - $horario['ocupadas'] <= 0) {
-    $erros[] = 'Este horário não tem mais vagas. Escolha outro.';
-  }
+    $partes  = explode('-', $escolha);
+    $u       = $partes[0];
+    $h       = $partes[1] ?? '';
+    $horario = $camp['unidades'][$u]['horarios'][$h] ?? null;
 
-  if (!$erros) {
-    $unidade = $camp['unidades'][$u];
-    $confirmada = [
-      'nome'     => $nome,
-      'email'    => $email,
-      'unidade'  => $unidade['nome'],
-      'endereco' => $unidade['endereco'] . ', ' . $unidade['cidade'],
-      'hora'     => $horario['hora'],
-      'lembrete' => isset($_POST['lembrete']),
-    ];
-    // (fase do banco) aqui entra o INSERT em tb_inscricoes
+    if ($horario === null) {
+      $erros[] = 'Escolha um horário.';
+    } elseif ($horario['vagas'] - $horario['ocupadas'] <= 0) {
+      $erros[] = 'Este horário não tem mais vagas. Escolha outro.';
+    } elseif ($horario['ordem'] < date('YmdHi')) {
+      $erros[] = 'Este horário já passou. Escolha outro.';
+    }
+
+    if (!$erros) {
+      // o id do horário vem da lista carregada do banco (nunca do que o navegador mandou)
+      $enviar_em = isset($_POST['lembrete']) ? quando_lembrar($horario) : null;
+      $erro = inscrever($pdo, $id_usuario, $id, $horario['id'], $enviar_em);
+
+      if ($erro !== '') {
+        $erros[] = $erro;
+      } else {
+        $sql = $pdo->prepare('SELECT email FROM tb_usuarios WHERE id_usuario = ?');
+        $sql->execute([$id_usuario]);
+        $unidade = $camp['unidades'][$u];
+        $confirmada = [
+          'nome'     => $_SESSION['usuario']['nome'],
+          'email'    => (string) $sql->fetchColumn(),
+          'unidade'  => $unidade['nome'],
+          'endereco' => $unidade['endereco'] . ', ' . $unidade['cidade'],
+          'hora'     => $horario['hora'],
+          'data'     => $horario['data'],
+          'lembrete' => $enviar_em !== null,
+        ];
+        $campanhas = carregar_campanhas($pdo);   // vagas já sem a que foi usada
+        $camp = $campanhas[$id];
+      }
+    }
   }
 }
 
@@ -69,12 +95,14 @@ include 'topo.php';
   $aberta = $camp['status'] == 'Aberta';
   // o lembrete vem marcado, a não ser que a pessoa tenha desmarcado e enviado
   $lembrete_marcado = $_SERVER['REQUEST_METHOD'] !== 'POST' || isset($_POST['lembrete']);
+  $minhas      = $eh_doador ? inscricoes_do_usuario($pdo, $campanhas, $id_usuario) : [];
+  $ja_inscrito = inscricao_confirmada_na_campanha($minhas, $id);
 ?>
 
 <p class="migalhas cinza pequeno"><a href="index.php">Campanhas</a> / <?= esc($camp['nome']) ?></p>
 <span class="tag"><?= esc($camp['status']) ?></span>
 <h1><?= esc($camp['nome']) ?></h1>
-<p class="cinza"><?= esc($hemo['nome']) ?> <span class="selo">✓ Verificado</span> · <?= esc($camp['data']) ?> · <?= texto_vagas($livres) ?></p>
+<p class="cinza"><?= esc($hemo['nome']) ?> <span class="selo">✓ Verificado</span> · <?= esc(texto_periodo($camp)) ?> · <?= texto_vagas($livres) ?></p>
 
 <div class="colunas">
 
@@ -92,7 +120,7 @@ include 'topo.php';
           <strong><?= esc($u['nome']) ?></strong>
           <div class="cinza pequeno"><?= esc($u['endereco']) ?> · <?= esc($u['cidade']) ?></div>
         </div>
-        <span class="pequeno"><?= esc(implode(' · ', array_column($u['horarios'], 'hora'))) ?></span>
+        <span class="pequeno"><?= esc(implode(' · ', array_map(fn($h) => rotulo_horario($camp, $h), $u['horarios']))) ?></span>
       </div>
       <?php endforeach; ?>
     </div>
@@ -115,7 +143,7 @@ include 'topo.php';
     <ul class="resumo">
       <li><strong>Campanha</strong><?= esc($camp['nome']) ?></li>
       <li><strong>Local</strong><?= esc($confirmada['unidade']) ?> — <?= esc($confirmada['endereco']) ?></li>
-      <li><strong>Data e horário</strong><?= esc($camp['data']) ?> às <?= esc($confirmada['hora']) ?></li>
+      <li><strong>Data e horário</strong><?= esc($confirmada['data']) ?> às <?= esc($confirmada['hora']) ?></li>
     </ul>
     <p class="cinza pequeno">
       <?= $confirmada['lembrete']
@@ -123,7 +151,9 @@ include 'topo.php';
         : 'Você optou por não receber lembretes.' ?>
     </p>
     <p class="aviso">Quem avalia se você pode doar é a equipe do hemocentro, no dia.</p>
-    <a class="btn cheio" href="index.php">Voltar às campanhas</a>
+    <p class="cinza pequeno">Mudou de ideia? Você pode remarcar o horário ou cancelar em Minhas inscrições.</p>
+    <p><a class="btn cheio" href="inscricoes.php">Ver minhas inscrições</a></p>
+    <a class="btn claro cheio" href="index.php">Voltar às campanhas</a>
   </div>
 
   <?php elseif (!$aberta): ?>
@@ -132,6 +162,34 @@ include 'topo.php';
     <h2>Inscrições em breve</h2>
     <p class="cinza">As inscrições desta campanha ainda não abriram. Volte em breve.</p>
     <a class="btn claro cheio" href="index.php">Ver outras campanhas</a>
+  </div>
+
+  <?php elseif (!$eh_doador): ?>
+
+  <div class="card lateral">
+    <h2>Inscreva-se</h2>
+    <?php if (!$logado): ?>
+    <p class="cinza">Entre na sua conta de doador para escolher um horário e receber o lembrete.</p>
+    <a class="btn cheio" href="login.php?voltar=<?= urlencode('campanha.php?id=' . $id) ?>">Entrar</a>
+    <a class="btn claro cheio" href="cadastro.php">Criar conta de doador</a>
+    <?php else: ?>
+    <p class="cinza">Só contas de doador se inscrevem em campanhas.</p>
+    <?php endif; ?>
+  </div>
+
+  <?php elseif ($ja_inscrito):
+    $mi = $camp['unidades'][$ja_inscrito['unidade']];
+    $mh = $mi['horarios'][$ja_inscrito['horario']];
+  ?>
+
+  <div class="card lateral sucesso" role="status">
+    <h2>Você já está inscrito(a)</h2>
+    <ul class="resumo">
+      <li><strong>Local</strong><?= esc($mi['nome']) ?> — <?= esc($mi['endereco']) ?>, <?= esc($mi['cidade']) ?></li>
+      <li><strong>Data e horário</strong><?= esc($mh['data']) ?> às <?= esc($mh['hora']) ?></li>
+    </ul>
+    <p class="cinza pequeno">Quer mudar o horário ou desistir da vaga? Faça isso em Minhas inscrições.</p>
+    <a class="btn cheio" href="inscricoes.php">Ver minhas inscrições</a>
   </div>
 
   <?php else: ?>
@@ -146,15 +204,8 @@ include 'topo.php';
     </div>
     <?php endif; ?>
 
-    <label>Nome completo <input name="nome" value="<?= antigo('nome') ?>" autocomplete="name" required></label>
-    <label>E-mail <input name="email" type="email" value="<?= antigo('email') ?>" autocomplete="email" required></label>
-    <label>Tipo sanguíneo
-      <select name="tipo">
-        <?php foreach ($tipos_sanguineos as $t): ?>
-        <option<?= campo('tipo') == $t ? ' selected' : '' ?>><?= esc($t) ?></option>
-        <?php endforeach; ?>
-      </select>
-    </label>
+    <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
+    <p class="cinza">Inscrição em nome de <strong><?= esc($_SESSION['usuario']['nome']) ?></strong>.</p>
 
     <fieldset>
       <legend>Escolha o horário</legend>
@@ -168,7 +219,7 @@ include 'topo.php';
           ?>
           <label class="hora">
             <input type="radio" name="horario" value="<?= $valor ?>"<?= $livre <= 0 ? ' disabled' : ' required' ?><?= campo('horario') === $valor ? ' checked' : '' ?>>
-            <span><?= esc($h['hora']) ?><small><?= $livre <= 0 ? 'Esgotado' : $livre . ($livre == 1 ? ' vaga' : ' vagas') ?></small></span>
+            <span><?= esc(rotulo_horario($camp, $h)) ?><small><?= $livre <= 0 ? 'Esgotado' : $livre . ($livre == 1 ? ' vaga' : ' vagas') ?></small></span>
           </label>
           <?php endforeach; ?>
         </div>

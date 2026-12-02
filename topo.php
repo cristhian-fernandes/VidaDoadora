@@ -1,4 +1,9 @@
-<?php /* topo.php — início da página + cabeçalho. Use $titulo antes do include. */ ?>
+<?php /* topo.php — início da página + cabeçalho. Use $titulo antes do include. */
+// A sessão guarda quem está logado; o cabeçalho usa isso para mostrar "Entrar" ou a foto do usuário.
+if (session_status() === PHP_SESSION_NONE) {
+  session_start();
+}
+?>
 <!doctype html>
 <html lang="pt-BR">
 <head>
@@ -20,7 +25,50 @@
     <a href="index.php">Campanhas</a>
     <a href="hemocentros.php"<?= ($pagina ?? '') === 'hemocentros' ? ' aria-current="page"' : '' ?>>Hemocentros</a>
     <a href="como-doar.php"<?= ($pagina ?? '') === 'como-doar' ? ' aria-current="page"' : '' ?>>Como doar</a>
+    <a href="inscricoes.php"<?= ($pagina ?? '') === 'inscricoes' ? ' aria-current="page"' : '' ?>>Minhas inscrições</a>
+    <?php if (!empty($_SESSION['usuario'])):
+      $u = $_SESSION['usuario'];
+      $perfis = ['doador' => 'Doador', 'hemocentro' => 'Hemocentro', 'admin' => 'Administrador'];
+    ?>
+    <details class="usuario">
+      <summary aria-label="Menu do usuário">
+        <span class="foto">
+          <?php if (!empty($u['foto'])): ?>
+          <img src="<?= htmlspecialchars($u['foto']) ?>" alt="">
+          <?php else: ?>
+          <?= htmlspecialchars(mb_substr($u['nome'], 0, 1)) ?>
+          <?php endif; ?>
+        </span>
+      </summary>
+      <div class="usuario-menu">
+        <div class="quem">
+          <strong><?= htmlspecialchars($u['nome']) ?></strong>
+          <span class="cinza pequeno"><?= $perfis[$u['perfil']] ?? '' ?></span>
+        </div>
+        <a href="perfil.php">Meu perfil e foto</a>
+        <a href="configuracoes.php">Configurações</a>
+        <?php if ($u['perfil'] === 'admin'): ?>
+        <a href="admin.php">Painel do administrador</a>
+        <?php elseif ($u['perfil'] === 'hemocentro'): ?>
+        <a href="painel.php">Painel do hemocentro</a>
+        <?php endif; ?>
+        <a href="logout.php">Sair</a>
+      </div>
+    </details>
+    <script>
+      // fecha a janelinha ao clicar fora dela ou apertar Esc
+      document.addEventListener('click', function (e) {
+        var m = document.querySelector('.usuario[open]');
+        if (m && !m.contains(e.target)) m.removeAttribute('open');
+      });
+      document.addEventListener('keydown', function (e) {
+        var m = document.querySelector('.usuario[open]');
+        if (e.key === 'Escape' && m) m.removeAttribute('open');
+      });
+    </script>
+    <?php else: ?>
     <a class="btn" href="login.php">Entrar</a>
+    <?php endif; ?>
   </nav>
 </header>
 

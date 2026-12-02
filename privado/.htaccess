@@ -1,0 +1,7 @@
+# Documentos enviados pelos hemocentros: nunca podem ser abertos pelo navegador.
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Deny from all
+</IfModule>

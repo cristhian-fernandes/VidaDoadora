@@ -34,6 +34,7 @@ nav a:not(.btn){color:var(--texto);text-decoration:none;font-weight:500}
 form.card{display:flex;flex-direction:column;gap:14px}
 label{display:flex;flex-direction:column;gap:6px;font-size:.9rem;font-weight:500}
 input,select{width:100%;min-height:44px;padding:0 12px;border:1px solid #CDBFBA;border-radius:10px;background:#fff;font:15px Inter,sans-serif}
+textarea{width:100%;padding:10px 12px;border:1px solid #CDBFBA;border-radius:10px;background:#fff;font:15px Inter,sans-serif;resize:vertical}
 label.check{flex-direction:row;align-items:flex-start;gap:10px;line-height:1.5}
 input[type=checkbox]{flex:none;width:20px;min-height:0;height:20px;margin:0}
 
@@ -251,6 +252,7 @@ input[type=file]:hover::file-selector-button{background:#F8D4D9}
 /* escolha de horário */
 fieldset{min-width:0;margin:0;padding:0;border:0}
 legend{margin-bottom:8px;padding:0;font-weight:600}
+fieldset.campos{display:flex;flex-direction:column;gap:14px}
 .unidade-horarios{margin-bottom:14px}
 .horas{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .hora{position:relative;flex:0 0 auto}
@@ -297,3 +299,97 @@ legend{margin-bottom:8px;padding:0;font-weight:600}
   .sobre-conteudo{padding:56px 24px}
   .sobre .sobre-texto h2{font-size:1.7rem}
 }
+
+/* minhas inscrições */
+.minhas{max-width:760px;margin:24px auto 0}
+.minhas h1{font-size:2.2rem}
+.minhas > .cinza{margin:0 0 24px}
+.minhas h2{margin:32px 0 12px}
+.minhas .sucesso{margin-bottom:20px;padding:14px 16px}
+.minhas .sucesso p{margin:0}
+.minhas .erros{margin-bottom:16px}
+.insc{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.insc h3{margin:6px 0 0}
+.insc .resumo{margin:10px 0 4px}
+.insc .resumo li:last-child{border:0}
+.insc.cancelada{background:#FAF6F4}
+.insc.cancelada h3{color:var(--cinza)}
+.acoes{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin-top:8px}
+.acao{flex:0 0 auto}
+.acao[open]{flex:1 1 100%}
+.acao summary{list-style:none}
+.acao summary::-webkit-details-marker{display:none}
+.acao summary:focus-visible{outline:3px solid #E58A98;outline-offset:2px}
+.acao-form{display:flex;flex-direction:column;gap:12px;margin-top:12px;padding:16px;border:1px solid var(--borda);border-radius:10px;background:var(--fundo)}
+.acao-form p{margin:0}
+
+/* foto do usuário no cabeçalho + janelinha de opções (topo.php) e página de perfil (perfil.php) */
+.usuario{position:relative}
+.usuario summary{display:flex;list-style:none;border-radius:50%;cursor:pointer}
+.usuario summary::-webkit-details-marker{display:none}
+.usuario summary:focus-visible{outline:3px solid var(--vermelho);outline-offset:2px}
+.foto{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border:2px solid var(--borda);border-radius:50%;overflow:hidden;background:var(--rosa);color:var(--vermelho);font:700 18px "Space Grotesk",sans-serif;text-transform:uppercase}
+.foto img{width:100%;height:100%;object-fit:cover}
+.usuario summary:hover .foto,.usuario[open] .foto{border-color:var(--vermelho)}
+.usuario-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:20;min-width:230px;padding:8px;border:1px solid var(--borda);border-radius:14px;background:#fff;box-shadow:0 12px 28px rgba(31,26,26,.14)}
+.usuario-menu .quem{margin-bottom:6px;padding:10px 12px 12px;border-bottom:1px solid var(--borda)}
+.usuario-menu .quem strong{display:block}
+.usuario-menu a{display:block;padding:10px 12px;border-radius:8px}
+.usuario-menu a:hover{background:var(--rosa);color:var(--escuro)}
+.foto.grande{width:96px;height:96px;font-size:38px}
+.perfil-foto{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.perfil-foto form{display:flex;flex-direction:column;gap:10px;width:100%}
+.perfil-foto .erros{width:100%;text-align:left}
+.config-linha{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.config-linha p{margin:0;line-height:1.5}
+input[readonly]{background:#F6F1EE;color:var(--cinza);cursor:not-allowed}
+
+/* painel: ações da tabela, edição de campanha e lista de inscritos */
+.acoes-linha{display:flex;flex-wrap:wrap;gap:8px}
+.acoes-linha .btn{min-height:36px;padding:0 14px;font-size:14px}
+.editar{max-width:760px}
+.editar h2{margin-bottom:0}
+table.horarios{min-width:0}
+table.horarios input[type=number]{width:96px}
+table.horarios input[type=checkbox]{width:20px;height:20px;min-height:0}
+form.card.filtros{flex-direction:row;flex-wrap:wrap;align-items:flex-end}
+.filtros label{flex:1 1 220px}
+.card.filtros{margin-top:0}
+.lista-insc{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.insc-item{border:1px solid var(--borda);border-radius:12px;background:#fff;transition:border-color .2s}
+.insc-item[open]{border-color:var(--vermelho)}
+.insc-item summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:14px 16px;list-style:none;cursor:pointer}
+.insc-item summary::-webkit-details-marker{display:none}
+.insc-item summary::after{content:"+";margin-left:auto;color:var(--vermelho);font-size:1.5rem;line-height:1}
+.insc-item[open] summary::after{content:"\2212"}
+.insc-item summary:focus-visible{outline:3px solid var(--vermelho);outline-offset:-3px;border-radius:12px}
+.insc-nome{font-weight:600}
+.tag.ok{background:#E4F4EA;color:#14532D}
+.tag.cancelada{background:#EEE8E5;color:var(--cinza)}
+.detalhes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 24px;padding:4px 16px 16px;border-top:1px solid var(--borda)}
+.detalhes h3{margin:12px 0 8px;font-size:1rem}
+.detalhes dl{margin:0}
+.detalhes dt{font-size:.8rem;color:var(--cinza)}
+.detalhes dd{margin:2px 0 10px;overflow-wrap:anywhere}
+.paginacao{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:16px;margin-top:20px}
+
+/* administrador: menu, filtros por situação e ficha do hemocentro */
+.menu a .selo-menu{display:inline-block;margin-left:6px;padding:0 7px;border-radius:99px;background:var(--vermelho);color:#fff;font:600 12px Inter,sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chips a{padding:8px 14px;border:1px solid var(--borda);border-radius:99px;background:#fff;color:var(--texto);font-size:.9rem;font-weight:500;text-decoration:none}
+.chips a:hover{border-color:var(--vermelho);color:var(--vermelho)}
+.chips a[aria-current]{background:var(--vermelho);border-color:var(--vermelho);color:#fff}
+.tag.pend{background:#FFF3D6;color:#7A5200}
+.tag.alerta{background:#FDECEC;color:#7A1020}
+.ficha{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 28px}
+.ficha h3{grid-column:1/-1;margin:16px 0 4px;font-size:1.05rem}
+.ficha dl{margin:0}
+.ficha dt{font-size:.8rem;color:var(--cinza)}
+.ficha dd{margin:2px 0 12px;overflow-wrap:anywhere}
+.decisao{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px}
+.decisao form.acao-form{margin:0}
+
+/* administrador: janela do botão Negar (aba Requisições) */
+dialog.janela{width:min(480px,92vw);padding:0;border:0;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog.janela::backdrop{background:rgba(0,0,0,.4)}
+dialog.janela .acao-form{margin:0;border:0;background:#fff}

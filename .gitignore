@@ -1,0 +1,3 @@
+# Documentos enviados pelos hemocentros (CPF, CNPJ etc.): não vão para o GitHub.
+privado/documentos/*
+!privado/documentos/.gitkeep

@@ -12,19 +12,23 @@ include 'topo.php';
 </section>
 
 <section>
+  <?php if (!$hemocentros): ?>
+  <div class="card"><p>Ainda não há hemocentros verificados.</p></div>
+  <?php endif; ?>
   <div class="grid">
     <?php foreach ($hemocentros as $id => $hemo):
+      // campanhas em andamento deste hemocentro (campanha.hemocentro = id do hemocentro)
       $qtd = 0;
       foreach ($campanhas as $c) {
-        if ($c['hemocentro'] == $id) $qtd++;
+        if ($c['hemocentro'] == $id && campanha_em_andamento($c)) $qtd++;
       }
     ?>
     <article class="card campanha">
       <span class="selo" style="margin:0;align-self:flex-start">✓ Hemocentro verificado</span>
       <h3><?= esc($hemo['nome']) ?></h3>
-      <div class="cinza pequeno"><?= esc($hemo['cidade']) ?></div>
+      <div class="cinza pequeno"><?= esc($hemo['cidade']) ?> — <?= esc($hemo['uf']) ?></div>
       <div class="pequeno"><?= $qtd ?> <?= $qtd == 1 ? 'campanha' : 'campanhas' ?></div>
-      <a class="btn claro" href="index.php?cidade=<?= urlencode($hemo['cidade']) ?>">Ver campanhas</a>
+      <a class="btn claro" href="index.php?hemocentro=<?= (int) $id ?>">Ver campanhas</a>
     </article>
     <?php endforeach; ?>
   </div>

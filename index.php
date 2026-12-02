@@ -4,10 +4,14 @@ include 'dados.php';
 include 'funcoes.php';
 include 'topo.php';
 
-// Busca por cidade (formulário GET): ?cidade=Araraquara
-$busca = trim($_GET['cidade'] ?? '');
+// Filtros (GET): ?cidade=Araraquara e/ou ?hemocentro=1 (vem da página Hemocentros)
+$busca       = trim($_GET['cidade'] ?? '');
+$id_hemo     = (int) ($_GET['hemocentro'] ?? 0);
+$hemo_filtro = $hemocentros[$id_hemo] ?? null;
 $lista = [];
 foreach ($campanhas as $id => $c) {
+  if (!campanha_em_andamento($c)) continue;                        // só campanhas que ainda não terminaram
+  if ($hemo_filtro && $c['hemocentro'] != $id_hemo) continue;      // só as do hemocentro escolhido
   if ($busca == '') {
     $lista[$id] = $c;
     continue;
@@ -27,16 +31,21 @@ foreach ($campanhas as $id => $c) {
 
   <form class="card busca" method="get" action="index.php">
     <label>Cidade <input name="cidade" value="<?= esc($busca) ?>" placeholder="Ex.: Araraquara"></label>
+    <?php if ($hemo_filtro): ?><input type="hidden" name="hemocentro" value="<?= $id_hemo ?>"><?php endif; ?>
     <button class="btn">Buscar campanhas</button>
   </form>
 </section>
 
 <section>
-  <h2><?= $busca == '' ? 'Campanhas em andamento' : 'Campanhas em ' . esc($busca) ?></h2>
+  <h2><?php
+    if ($hemo_filtro)    echo 'Campanhas de ' . esc($hemo_filtro['nome']);
+    elseif ($busca == '') echo 'Campanhas em andamento';
+    else                  echo 'Campanhas em ' . esc($busca);
+  ?></h2>
 
   <?php if (empty($lista)): ?>
     <div class="card">
-      <p>Nenhuma campanha encontrada para esta cidade.</p>
+      <p>Nenhuma campanha encontrada.</p>
       <a class="btn claro" href="index.php">Ver todas as campanhas</a>
     </div>
   <?php else: ?>
@@ -47,7 +56,7 @@ foreach ($campanhas as $id => $c) {
       $total  = vagas_total($c);
       $livres = vagas_livres($c);
       $ocupado = $total > 0 ? round(($total - $livres) / $total * 100) : 0;
-      $primeira = $c['unidades'][0];
+      $primeira = $c['unidades'][0] ?? null;   // campanha ainda sem unidade cadastrada
       $outras = count($c['unidades']) - 1;
     ?>
     <article class="card campanha">
@@ -55,8 +64,8 @@ foreach ($campanhas as $id => $c) {
       <h3><?= esc($c['nome']) ?></h3>
       <div class="cinza pequeno"><?= esc($hemo['nome']) ?> <span class="selo">✓ Verificado</span></div>
       <div class="pequeno">
-        <?= esc($c['data']) ?> · <?= esc($primeira['cidade']) ?><br>
-        <?= esc($primeira['nome']) ?><?= $outras > 0 ? ' e mais ' . $outras : '' ?>
+        <?= esc(texto_periodo($c)) ?><?= $primeira ? ' · ' . esc($primeira['cidade']) : '' ?><br>
+        <?php if ($primeira): ?><?= esc($primeira['nome']) ?><?= $outras > 0 ? ' e mais ' . $outras : '' ?><?php endif; ?>
       </div>
       <div class="barra"><span style="width:<?= $ocupado ?>%"></span></div>
       <div class="cinza pequeno"><?= texto_vagas($livres) ?></div>
