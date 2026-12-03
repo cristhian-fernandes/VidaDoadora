@@ -1,8 +1,4 @@
 <?php
-/* admin-requisicoes.php — aba "Requisições" do administrador: fila de cadastros de hemocentro.
-   Cada cadastro pendente tem os botões Aceitar e Negar direto na lista (Negar pede o motivo, que o
-   responsável lê no painel dele). Os botões enviam para admin-decidir.php; "Ver" abre a ficha
-   completa com o documento (admin-hemocentro.php). */
 include 'painel_base.php';
 include 'topo.php';
 

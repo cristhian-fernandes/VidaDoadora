@@ -1,6 +1,4 @@
 <?php
-/* perfil.php — foto de perfil do usuário logado: enviar, trocar e remover.
-   O arquivo vai para imagens/fotos/ e o caminho fica em tb_usuarios.foto_path. */
 include 'funcoes.php';
 include_once 'conexao.php';
 

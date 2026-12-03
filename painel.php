@@ -1,8 +1,4 @@
 <?php
-/* painel.php — painel do hemocentro. Só entra quem está logado como hemocentro (ou admin).
-   A situação do cadastro (pendente, aprovado...) vem de tb_hemocentros e só 'aprovado' publica campanhas.
-   Cada hemocentro enxerga e cria apenas as PRÓPRIAS campanhas (tb_campanhas.id_hemocentro_fk);
-   o administrador enxerga as de todos, mas não cria (ele não pertence a um hemocentro). */
 include 'painel_base.php';   // login, hemocentro, permissões e menu (compartilhado com as outras telas do painel)
 
 $erros = [];

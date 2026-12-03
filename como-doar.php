@@ -1,6 +1,4 @@
 <?php
-/* como-doar.php — requisitos para doar sangue (interativo) + "Como funciona" da plataforma.
-   Estilos em como-doar.css; comportamento em como-doar.js. */
 $titulo = 'VidaDoadora — Como doar';
 $pagina = 'como-doar';
 include 'topo.php';

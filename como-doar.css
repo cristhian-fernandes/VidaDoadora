@@ -1,8 +1,3 @@
-/* como-doar.css - estilos da página "Como doar"
-   Casa com como-doar.php (classes cd-*) e como-doar.js (estado via aria-* e classes).
-   Usa as variáveis e classes globais do site: --vermelho, --rosa, --fundo, --borda,
-   --cinza, --texto, .card, .btn, .claro, .tag, .cinza, .pequeno. */
-
 html { scroll-behavior: smooth; }
 
 /* link "Como doar" do menu principal fica destacado nessa página */

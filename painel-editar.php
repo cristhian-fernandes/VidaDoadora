@@ -1,12 +1,4 @@
 <?php
-/* painel-editar.php — editar uma campanha do hemocentro (tb_campanhas + tb_loc_camps + tb_horarios).
-   Só o responsável de um hemocentro APROVADO edita, e só campanhas PRÓPRIAS (rascunho ou publicada) que ainda
-   não terminaram. Regras que protegem quem já se inscreveu:
-     - as vagas de um horário não podem ficar abaixo do número de inscritos;
-     - horário que já teve inscrição não é removido (a regra de chave estrangeira também impede);
-     - mudar a data move todos os horários para o novo dia (mantendo as horas) e reagenda os lembretes pendentes;
-     - cancelar a campanha cancela as inscrições confirmadas e apaga os lembretes pendentes.
-   Salva tudo numa transação: ou grava a edição inteira, ou nada. */
 include 'painel_base.php';
 include 'topo.php';
 

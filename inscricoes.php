@@ -1,7 +1,4 @@
 <?php
-/* inscricoes.php — Minhas inscrições: ver, remarcar e cancelar (tabela tb_inscricoes).
-   Só para quem está logado: cada pessoa vê e mexe apenas nas PRÓPRIAS inscrições.
-   Cancelar e remarcar liberam a vaga na hora (só inscrição confirmada ocupa vaga). */
 include 'dados.php';
 include 'funcoes.php';
 

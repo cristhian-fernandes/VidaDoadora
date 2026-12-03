@@ -1,9 +1,4 @@
 <?php
-/* criar-admin.php — cria (ou promove) a conta de administrador. Roda SÓ pela linha de comando:
-     C:\xampp\php\php.exe criar-admin.php        (no Windows com XAMPP, dentro da pasta do projeto)
-     php criar-admin.php                         (se o php estiver no PATH)
-   Pelo navegador ele se recusa a funcionar, então não dá para alguém criar um administrador pela internet.
-   Depois de usar, o ideal é apagar este arquivo do servidor. */
 if (PHP_SAPI !== 'cli') {
   http_response_code(403);
   exit('Rode este script pela linha de comando.');

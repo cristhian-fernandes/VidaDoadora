@@ -1,7 +1,4 @@
 <?php
-/* esqueci-senha.php — pede o e-mail e envia um link para redefinir a senha.
-   O link leva um token aleatório. No banco (tb_tokens) fica só o HASH do token, nunca o token em si;
-   assim, quem ler o banco não consegue usar os links. O token vale 1 hora e só pode ser usado uma vez. */
 include 'funcoes.php';
 include_once 'conexao.php';
 

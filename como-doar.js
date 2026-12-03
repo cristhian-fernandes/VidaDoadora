@@ -1,4 +1,3 @@
-/* como-doar.js — comportamento da página "Como doar". Sem dependências. */
 (function () {
   'use strict';
   var reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

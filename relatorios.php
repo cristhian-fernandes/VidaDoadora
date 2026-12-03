@@ -1,7 +1,4 @@
 <?php
-/* relatorios.php — relatório das campanhas: vagas, inscritos, comparecimento, faltas e cancelamentos.
-   Clique no título da coluna para ordenar. O hemocentro vê só as PRÓPRIAS campanhas ($onde/$param);
-   o admin vê as de todos. "Exportar CSV" baixa o que está na tela (mesmos filtros e ordem). */
 include 'painel_base.php';
 include 'topo.php';
 

@@ -1,9 +1,4 @@
 <?php
-/* conexao.php — conexão com o banco (MySQL/MariaDB) via MySQLi procedural. Use: include_once 'conexao.php'; e depois $con.
-   Também traz as funções que preparam e executam as consultas (executar, linhas, linha, coluna).
-   Sem exceções: quando uma consulta falha, executar() devolve false (e $bd_errno guarda o código do erro do MySQL).
-   Quem chama confere o retorno; nas transações, se algo falhar, faz mysqli_rollback($con). */
-
 $db_host  = 'localhost';
 $db_nome  = 'vidadoadora';
 $db_user  = 'root';   // padrão do XAMPP

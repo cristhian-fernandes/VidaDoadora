@@ -1,5 +1,4 @@
 <?php
-/* funcoes.php — funções de apoio: ler campos, escapar texto e validar dados. */
 
 // Escapa o texto antes de mostrar na página (evita injeção de HTML).
 function esc($texto) {

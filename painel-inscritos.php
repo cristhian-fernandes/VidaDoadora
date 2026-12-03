@@ -1,10 +1,4 @@
 <?php
-/* painel-inscritos.php — inscritos nas campanhas do hemocentro, com os detalhes de cada pessoa.
-   O hemocentro vê só os inscritos das PRÓPRIAS campanhas; o admin vê os de todos (somente leitura).
-   Mostra apenas o que a Política de Privacidade promete ao hemocentro (nome, contato, tipo sanguíneo
-   informado e horário), mais idade e histórico de doação, que ajudam na triagem. O CPF e a data de
-   nascimento completa não aparecem. Tipo sanguíneo e histórico de doação só aparecem se a pessoa deu
-   o consentimento de dados de saúde (tb_consentimentos, tipo 'dados_saude'). */
 include 'painel_base.php';
 include 'topo.php';
 

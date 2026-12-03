@@ -1,6 +1,4 @@
 <?php
-/* configuracoes.php — configurações do perfil do usuário logado:
-   dados de contato, lembretes, dados de saúde (doador) e troca de senha. A foto continua em perfil.php. */
 include 'funcoes.php';
 include_once 'conexao.php';
 

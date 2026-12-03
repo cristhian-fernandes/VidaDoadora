@@ -1,12 +1,4 @@
 <?php
-/* admin-hemocentro.php — análise de um cadastro de hemocentro (só administrador).
-   Mostra os dados da instituição, do responsável e o documento anexado, e permite decidir:
-     pendente  -> aceitar ou negar (negar exige motivo)
-     aprovado  -> suspender (exige motivo)
-     suspenso  -> reativar (aceitar de novo)
-     rejeitado -> reconsiderar e aceitar
-   O motivo é gravado em tb_hemocentros.motivo_status e aparece para o responsável no painel dele.
-   Hemocentro que não está 'aprovado' deixa de aparecer no site (ver dados.php) e não publica campanhas. */
 include 'painel_base.php';
 include 'topo.php';
 

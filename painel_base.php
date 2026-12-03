@@ -1,11 +1,4 @@
 <?php
-/* painel_base.php — parte comum das telas do painel do hemocentro (painel.php, painel-editar.php, painel-inscritos.php).
-   Faz o que toda tela do painel precisa antes de qualquer coisa:
-     - só entra quem está logado como hemocentro (ou admin);
-     - descobre o hemocentro do usuário e se ele já pode publicar/editar campanhas;
-     - monta o filtro "só o que é meu" (o admin vê tudo).
-   Depois do include ficam disponíveis: $con, $eh_admin, $hemo, $situacao, $pode_publicar, $id_hemo,
-   $pode_criar, $onde, $param e as funções menu_painel(), acoes_hemocentro() e decidir_hemocentro(). */
 include_once 'funcoes.php';
 include_once 'conexao.php';
 

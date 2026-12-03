@@ -1,5 +1,4 @@
 <?php
-/* login.php — entrar na conta. Confere e-mail e senha em tb_usuarios e guarda o usuário na sessão. */
 include 'funcoes.php';
 include_once 'conexao.php';
 

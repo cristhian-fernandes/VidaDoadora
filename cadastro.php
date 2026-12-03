@@ -1,6 +1,4 @@
 <?php
-/* cadastro.php — criar conta de doador. Valida o formulário e grava em tb_usuarios,
-   tb_dados_saude e tb_consentimentos (as três juntas, numa transação). */
 include 'funcoes.php';
 include_once 'conexao.php';
 
@@ -10,7 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_ok()) {
 }
 
 $tipos_sanguineos = ['Não sei', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-$versao_termos    = '1.0';   // versão que aparece em termos.php; fica registrada no aceite
+$versao_termos    = '1.0';  
 $erros  = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -51,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $erros[] = 'Informe a cidade.';
   }
 
-  // Dados da doação (a data da última doação só vale para quem já doou)
+  // Dados da doação (só vale para quem já doou)
   if (!in_array($tipo, $tipos_sanguineos)) {
     $erros[] = 'Escolha o tipo sanguíneo.';
   }
@@ -90,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 
   if (!$erros) {
-    // Cada passo só roda se o anterior deu certo ($ok). Se algum falhar, desfaz tudo (rollback).
+    // Cada passo só roda se o anterior deu certo. Se algum falhar, desfaz tudo.
     $ok = mysqli_begin_transaction($con);
     $id = 0;
 
@@ -106,7 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      VALUES (?, ?, ?, ?)', [$id, $tipo === 'Não sei' ? null : $tipo, $ja_doou, $ultima !== null ? date('Y-m-d', $ultima) : null]);
     }
 
-    // registra cada aceite (data e IP ficam guardados)
+    // registra cada aceite 
     if ($ok) {
       $aceites = ['termos', 'dados_saude'];
       if ($lembretes) $aceites[] = 'lembretes';
@@ -131,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     mysqli_rollback($con);
-    // 1062 = e-mail ou CPF repetido (duas pessoas cadastrando ao mesmo tempo)
+    // 1062 = e-mail ou CPF repetido 
     $erros[] = $bd_errno == 1062
       ? 'Já existe uma conta com este e-mail ou CPF.'
       : 'Não foi possível criar a conta agora. Tente novamente em instantes.';
@@ -196,7 +194,7 @@ include 'topo.php';
       <label>Senha <input name="senha" type="password" minlength="8" autocomplete="new-password" required></label>
       <label>Confirmar senha <input name="senha2" type="password" minlength="8" autocomplete="new-password" required></label>
     </div>
-    
+
     <label class="check"><input type="checkbox" name="requisitos"<?= isset($_POST['requisitos']) ? ' checked' : '' ?> required><span>Li e estou ciente dos requisitos necessários para doação de sangue</span></label>
     <label class="check"><input type="checkbox" name="consent_saude"<?= isset($_POST['consent_saude']) ? ' checked' : '' ?> required><span>Autorizo o tratamento dos meus dados de saúde (tipo sanguíneo e histórico de doação) para organizar minhas inscrições, conforme a <a href="termos.php#saude" target="_blank" rel="noopener">Política de Privacidade</a></span></label>
     <label class="check"><input type="checkbox" name="termos"<?= isset($_POST['termos']) ? ' checked' : '' ?> required><span>Li e aceito os <a href="termos.php#termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="termos.php#privacidade" target="_blank" rel="noopener">Política de Privacidade</a></span></label>

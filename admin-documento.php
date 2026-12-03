@@ -1,6 +1,4 @@
 <?php
-/* admin-documento.php — entrega o documento que o hemocentro anexou no cadastro, só para o administrador.
-   A pasta privado/documentos/ é bloqueada para o navegador (.htaccess): o único caminho até o arquivo é este. */
 include 'painel_base.php';
 
 if (!$eh_admin) {

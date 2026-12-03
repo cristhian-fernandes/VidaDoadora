@@ -1,8 +1,4 @@
 <?php
-/* admin.php — painel do administrador: visão geral com os indicadores do site e um resumo das requisições
-   pendentes. A fila completa (com os botões Aceitar e Negar) fica na aba "Requisições" (admin-requisicoes.php).
-   Só entra quem tem perfil 'admin'. O cadastro de um hemocentro nasce 'pendente' (cadastro-hemocentro.php)
-   e só passa a publicar campanhas depois de aceito. */
 include 'painel_base.php';
 include 'topo.php';
 

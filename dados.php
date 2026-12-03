@@ -1,11 +1,4 @@
 <?php
-/* dados.php — dados do site, lidos do banco.
-   Relação das tabelas:
-     tb_hemocentros 1 ──< tb_campanhas 1 ──< tb_loc_camps (unidades) 1 ──< tb_horarios
-   Cada campanha pertence a UM hemocentro (tb_campanhas.id_hemocentro_fk). Só aparecem no site
-   campanhas publicadas (ou encerradas) de hemocentros APROVADOS: é isso que o selo "Verificado" promete.
-   'ocupadas' = inscrições confirmadas daquele horário (tb_inscricoes). */
-
 include_once __DIR__ . '/conexao.php';   // cria $con (e as funções executar, linhas, linha, coluna)
 
 date_default_timezone_set('America/Sao_Paulo');

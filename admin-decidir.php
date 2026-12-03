@@ -1,7 +1,4 @@
 <?php
-/* admin-decidir.php — recebe os botões Aceitar / Negar da lista de requisições (admin-requisicoes.php).
-   Só aceita POST de administrador, confere o código CSRF, aplica a decisão e volta para a lista
-   com um aviso (ou o erro). A regra da decisão está em decidir_hemocentro() (painel_base.php). */
 include 'painel_base.php';
 
 if (!$eh_admin) {
