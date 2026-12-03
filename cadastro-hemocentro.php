@@ -2,7 +2,12 @@
 $titulo = 'VidaDoadora — Cadastro de hemocentro';
 $pagina = 'hemocentros';
 include 'funcoes.php';
-include 'conexao.php';
+include_once 'conexao.php';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_ok()) {
+  http_response_code(403);
+  exit('Envio inválido. Atualize a página e tente novamente.');
+}
 
 // Descobre o tipo do documento pelo conteúdo (não pelo nome do arquivo): 'pdf', 'jpg', 'png' ou null.
 function tipo_documento($caminho) {
@@ -98,16 +103,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
   // E-mail, CPF, CNPJ e CNES não podem estar cadastrados
   if (!$erros) {
-    $sql = $pdo->prepare('SELECT email, cpf FROM tb_usuarios WHERE email = ? OR cpf = ?');
-    $sql->execute([$email, $cpf]);
-    foreach ($sql->fetchAll() as $u) {
+    $sql = executar($con, 'SELECT email, cpf FROM tb_usuarios WHERE email = ? OR cpf = ?', [$email, $cpf]);
+    foreach (linhas($sql) as $u) {
       if (strcasecmp($u['email'], $email) == 0) $erros[] = 'Já existe uma conta com este e-mail.';
       if ($u['cpf'] === $cpf)                   $erros[] = 'Já existe uma conta com este CPF.';
     }
 
-    $sql = $pdo->prepare('SELECT cnpj, cnes FROM tb_hemocentros WHERE cnpj = ? OR cnes = ?');
-    $sql->execute([$cnpj, $cnes]);
-    foreach ($sql->fetchAll() as $h) {
+    $sql = executar($con, 'SELECT cnpj, cnes FROM tb_hemocentros WHERE cnpj = ? OR cnes = ?', [$cnpj, $cnes]);
+    foreach (linhas($sql) as $h) {
       if ($h['cnpj'] === $cnpj) $erros[] = 'Já existe um hemocentro cadastrado com este CNPJ.';
       if ($h['cnes'] === $cnes) $erros[] = 'Já existe um hemocentro cadastrado com este CNES.';
     }
@@ -118,40 +121,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!$erros) {
     $pasta   = __DIR__ . '/privado/documentos/';
     $arquivo = null;
-    try {
-      if (!is_dir($pasta)) {
-        mkdir($pasta, 0755, true);
-      }
-      $arquivo = 'hemocentro-' . $cnpj . '-' . bin2hex(random_bytes(6)) . '.' . $tipo_doc;
-      if (!move_uploaded_file($arq['tmp_name'], $pasta . $arquivo)) {
-        $arquivo = null;
-        throw new RuntimeException('Falha ao salvar o documento.');
-      }
+    $bd_errno = 0;
+    $ok = true;   // cada passo só roda se o anterior deu certo; se algum falhar, desfaz tudo
 
-      $pdo->beginTransaction();
+    if (!is_dir($pasta)) {
+      @mkdir($pasta, 0755, true);
+    }
+    $arquivo = 'hemocentro-' . $cnpj . '-' . bin2hex(random_bytes(6)) . '.' . $tipo_doc;
+    if (!move_uploaded_file($arq['tmp_name'], $pasta . $arquivo)) {
+      $arquivo = null;   // falha ao salvar o documento
+      $ok = false;
+    }
 
-      $pdo->prepare('INSERT INTO tb_usuarios (nome, email, senha_hash, cpf, telefone, cidade, perfil, aceita_lembretes)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, 0)')
-          ->execute([campo('responsavel'), $email, password_hash($senha, PASSWORD_DEFAULT), $cpf,
+    if ($ok) {
+      $ok = mysqli_begin_transaction($con);
+    }
+
+    $id_usuario = 0;
+    if ($ok) {
+      $ok = (bool) executar($con, 'INSERT INTO tb_usuarios (nome, email, senha_hash, cpf, telefone, cidade, perfil, aceita_lembretes)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 0)', [campo('responsavel'), $email, hash_senha($email, $senha), $cpf,
                      $telefone, campo('cidade'), 'hemocentro']);
-      $id_usuario = (int) $pdo->lastInsertId();
+      $id_usuario = mysqli_insert_id($con);
+    }
 
-      $pdo->prepare('INSERT INTO tb_hemocentros (id_responsavel_fk, razao_social, cnpj, cnes, email_institucional,
+    if ($ok) {
+      $ok = (bool) executar($con, 'INSERT INTO tb_hemocentros (id_responsavel_fk, razao_social, cnpj, cnes, email_institucional,
                                                  telefone, cidade, uf, cargo_responsavel, documento_path)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          ->execute([$id_usuario, campo('razao_social'), $cnpj, $cnes, $email, $telefone,
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$id_usuario, campo('razao_social'), $cnpj, $cnes, $email, $telefone,
                      campo('cidade'), campo('uf'), campo('cargo'), 'privado/documentos/' . $arquivo]);
+    }
 
-      $pdo->prepare('INSERT INTO tb_consentimentos (id_usuario_fk, tipo, versao, ip) VALUES (?, ?, ?, ?)')
-          ->execute([$id_usuario, 'termos', '1.0', $_SERVER['REMOTE_ADDR'] ?? '']);
+    if ($ok) {
+      $ok = (bool) executar($con, 'INSERT INTO tb_consentimentos (id_usuario_fk, tipo, versao, ip) VALUES (?, ?, ?, ?)', [$id_usuario, 'termos', '1.0', $_SERVER['REMOTE_ADDR'] ?? '']);
+    }
 
-      $pdo->commit();
+    if ($ok) {
+      $ok = mysqli_commit($con);
+    }
+
+    if ($ok) {
       $enviado = true;   // a conta só é liberada depois da análise (status 'pendente')
-    } catch (Exception $e) {
-      if ($pdo->inTransaction()) $pdo->rollBack();
+    } else {
+      mysqli_rollback($con);
       if ($arquivo) @unlink($pasta . $arquivo);   // não deixa documento órfão
-      // 23000 = e-mail, CPF, CNPJ ou CNES repetido (dois envios ao mesmo tempo)
-      $erros[] = ($e instanceof PDOException && $e->getCode() == '23000')
+      // 1062 = e-mail, CPF, CNPJ ou CNES repetido (dois envios ao mesmo tempo)
+      $erros[] = $bd_errno == 1062
         ? 'Já existe um cadastro com este e-mail, CPF, CNPJ ou CNES.'
         : 'Não foi possível enviar o cadastro agora. Tente novamente em instantes.';
     }
@@ -186,6 +201,7 @@ include 'topo.php';
   <p class="cinza">Para publicar campanhas, a instituição precisa ser verificada. Leva poucos minutos.</p>
 
   <form class="card" method="post" action="cadastro-hemocentro.php" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
 
     <?php if ($erros): ?>
     <div class="erros" role="alert">

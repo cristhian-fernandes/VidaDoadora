@@ -4,6 +4,7 @@
    Só entra quem tem perfil 'admin'. O cadastro de um hemocentro nasce 'pendente' (cadastro-hemocentro.php)
    e só passa a publicar campanhas depois de aceito. */
 include 'painel_base.php';
+include 'topo.php';
 
 if (!$eh_admin) {
   header('Location: painel.php');
@@ -12,25 +13,24 @@ if (!$eh_admin) {
 
 // Quantos hemocentros em cada situação.
 $qtd = ['pendente' => 0, 'aprovado' => 0, 'rejeitado' => 0, 'suspenso' => 0];
-foreach ($pdo->query('SELECT status, COUNT(*) AS n FROM tb_hemocentros GROUP BY status') as $l) {
+foreach (linhas(executar($con, 'SELECT status, COUNT(*) AS n FROM tb_hemocentros GROUP BY status')) as $l) {
   $qtd[$l['status']] = (int) $l['n'];
 }
 
-$hoje = (new DateTimeImmutable('today'))->format('Y-m-d');
-$sql = $pdo->prepare("SELECT COUNT(*) FROM tb_campanhas c
+$hoje = date('Y-m-d');
+$sql = executar($con, "SELECT COUNT(*) FROM tb_campanhas c
                         JOIN tb_hemocentros h ON h.id_hemocentro = c.id_hemocentro_fk
-                       WHERE c.status = 'publicada' AND c.data_fim >= ? AND h.status = 'aprovado'");
-$sql->execute([$hoje]);
-$campanhas_ativas = (int) $sql->fetchColumn();
-$doadores = (int) $pdo->query("SELECT COUNT(*) FROM tb_usuarios WHERE perfil = 'doador'")->fetchColumn();
+                       WHERE c.status = 'publicada' AND c.data_fim >= ? AND h.status = 'aprovado'", [$hoje]);
+$campanhas_ativas = (int) coluna($sql);
+$doadores = (int) coluna(executar($con, "SELECT COUNT(*) FROM tb_usuarios WHERE perfil = 'doador'"));
 
 // As 5 requisições pendentes mais antigas (as que esperam há mais tempo).
-$recentes = $pdo->query("SELECT h.id_hemocentro, h.razao_social, h.cidade, h.uf, h.criado_em, u.nome AS responsavel
+$recentes = linhas(executar($con, "SELECT h.id_hemocentro, h.razao_social, h.cidade, h.uf, h.criado_em, u.nome AS responsavel
                            FROM tb_hemocentros h
                            JOIN tb_usuarios u ON u.id_usuario = h.id_responsavel_fk
                           WHERE h.status = 'pendente'
                           ORDER BY h.criado_em ASC, h.id_hemocentro
-                          LIMIT 5")->fetchAll();
+                          LIMIT 5"));
 
 $titulo = 'VidaDoadora — Administrador';
 ?>
@@ -75,7 +75,7 @@ $titulo = 'VidaDoadora — Administrador';
         <tr>
           <td><?= esc($h['razao_social']) ?><br><span class="cinza pequeno">Responsável: <?= esc($h['responsavel']) ?></span></td>
           <td><?= esc($h['cidade']) ?>/<?= esc($h['uf']) ?></td>
-          <td><?= esc((new DateTimeImmutable($h['criado_em']))->format('d/m/Y H:i')) ?></td>
+          <td><?= esc(data_hora_br($h['criado_em'])) ?></td>
           <td><a class="btn" href="admin-hemocentro.php?id=<?= (int) $h['id_hemocentro'] ?>">Analisar</a></td>
         </tr>
         <?php endforeach; ?>
@@ -85,5 +85,7 @@ $titulo = 'VidaDoadora — Administrador';
   </main>
 
 </div>
+
+<?php include 'rodape.php'; ?>
 </body>
 </html>

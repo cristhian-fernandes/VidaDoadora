@@ -2,7 +2,12 @@
 /* cadastro.php — criar conta de doador. Valida o formulário e grava em tb_usuarios,
    tb_dados_saude e tb_consentimentos (as três juntas, numa transação). */
 include 'funcoes.php';
-include 'conexao.php';
+include_once 'conexao.php';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_ok()) {
+  http_response_code(403);
+  exit('Envio inválido. Atualize a página e tente novamente.');
+}
 
 $tipos_sanguineos = ['Não sei', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 $versao_termos    = '1.0';   // versão que aparece em termos.php; fica registrada no aceite
@@ -18,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $ja_doou  = campo('ja_doou') === 'sim' ? 1 : 0;
   $senha    = campo('senha', false);
   $lembretes = isset($_POST['lembretes']) ? 1 : 0;
-  $hoje     = new DateTimeImmutable('today');
+  $hoje     = strtotime('today');
   $nasc     = data_valida(campo('nascimento'));
   $ultima   = null;
 
@@ -26,9 +31,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (strlen($nome) < 3) {
     $erros[] = 'Informe seu nome completo.';
   }
-  if (!$nasc || $nasc < new DateTimeImmutable('1900-01-01') || $nasc > $hoje) {
+  if ($nasc === null || $nasc < strtotime('1900-01-01') || $nasc > $hoje) {
     $erros[] = 'Informe uma data de nascimento válida.';
-  } elseif ($nasc > $hoje->modify('-16 years')) {
+  } elseif ($nasc > strtotime('-16 years', $hoje)) {
     $erros[] = 'Para criar a conta é preciso ter pelo menos 16 anos.';
   }
   if (!cpf_valido($cpf)) {
@@ -52,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   if ($ja_doou && campo('ultima_doacao') != '') {
     $ultima = data_valida(campo('ultima_doacao'));
-    if (!$ultima || $ultima > $hoje || ($nasc && $ultima < $nasc)) {
+    if ($ultima === null || $ultima > $hoje || ($nasc !== null && $ultima < $nasc)) {
       $erros[] = 'Informe uma data válida para a última doação.';
     }
   }
@@ -77,49 +82,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
   // E-mail e CPF não podem repetir
   if (!$erros) {
-    $sql = $pdo->prepare('SELECT email, cpf FROM tb_usuarios WHERE email = ? OR cpf = ?');
-    $sql->execute([$email, $cpf]);
-    foreach ($sql->fetchAll() as $u) {
+    $sql = executar($con, 'SELECT email, cpf FROM tb_usuarios WHERE email = ? OR cpf = ?', [$email, $cpf]);
+    foreach (linhas($sql) as $u) {
       if (strcasecmp($u['email'], $email) == 0) $erros[] = 'Já existe uma conta com este e-mail.';
       if ($u['cpf'] === $cpf)                   $erros[] = 'Já existe uma conta com este CPF.';
     }
   }
 
   if (!$erros) {
-    try {
-      $pdo->beginTransaction();
+    // Cada passo só roda se o anterior deu certo ($ok). Se algum falhar, desfaz tudo (rollback).
+    $ok = mysqli_begin_transaction($con);
+    $id = 0;
 
-      $pdo->prepare('INSERT INTO tb_usuarios (nome, email, senha_hash, cpf, data_nasc, telefone, cidade, aceita_lembretes)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-          ->execute([$nome, $email, password_hash($senha, PASSWORD_DEFAULT), $cpf,
-                     $nasc->format('Y-m-d'), $telefone ?: null, $cidade, $lembretes]);
-      $id = (int) $pdo->lastInsertId();
+    if ($ok) {
+      $ok = (bool) executar($con, 'INSERT INTO tb_usuarios (nome, email, senha_hash, cpf, data_nasc, telefone, cidade, aceita_lembretes)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$nome, $email, hash_senha($email, $senha), $cpf,
+                     date('Y-m-d', $nasc), $telefone ?: null, $cidade, $lembretes]);
+      $id = mysqli_insert_id($con);
+    }
 
-      $pdo->prepare('INSERT INTO tb_dados_saude (id_usuario_fk, tipo_sang, ja_doou, ultima_doacao)
-                     VALUES (?, ?, ?, ?)')
-          ->execute([$id, $tipo === 'Não sei' ? null : $tipo, $ja_doou, $ultima ? $ultima->format('Y-m-d') : null]);
+    if ($ok) {
+      $ok = (bool) executar($con, 'INSERT INTO tb_dados_saude (id_usuario_fk, tipo_sang, ja_doou, ultima_doacao)
+                     VALUES (?, ?, ?, ?)', [$id, $tipo === 'Não sei' ? null : $tipo, $ja_doou, $ultima !== null ? date('Y-m-d', $ultima) : null]);
+    }
 
-      // registra cada aceite (data e IP ficam guardados)
+    // registra cada aceite (data e IP ficam guardados)
+    if ($ok) {
       $aceites = ['termos', 'dados_saude'];
       if ($lembretes) $aceites[] = 'lembretes';
-      $sql = $pdo->prepare('INSERT INTO tb_consentimentos (id_usuario_fk, tipo, versao, ip) VALUES (?, ?, ?, ?)');
       foreach ($aceites as $a) {
-        $sql->execute([$id, $a, $versao_termos, $_SERVER['REMOTE_ADDR'] ?? '']);
+        if (!executar($con, 'INSERT INTO tb_consentimentos (id_usuario_fk, tipo, versao, ip) VALUES (?, ?, ?, ?)',
+                      [$id, $a, $versao_termos, $_SERVER['REMOTE_ADDR'] ?? ''])) {
+          $ok = false;
+          break;
+        }
       }
+    }
 
-      $pdo->commit();
+    if ($ok) {
+      $ok = mysqli_commit($con);
+    }
 
+    if ($ok) {
       // a pessoa já entra na conta e vai para o início
       entrar_na_conta($id, $nome, 'doador');
       header('Location: index.php');
       exit;
-    } catch (PDOException $e) {
-      if ($pdo->inTransaction()) $pdo->rollBack();
-      // 23000 = e-mail ou CPF repetido (duas pessoas cadastrando ao mesmo tempo)
-      $erros[] = $e->getCode() == '23000'
-        ? 'Já existe uma conta com este e-mail ou CPF.'
-        : 'Não foi possível criar a conta agora. Tente novamente em instantes.';
     }
+
+    mysqli_rollback($con);
+    // 1062 = e-mail ou CPF repetido (duas pessoas cadastrando ao mesmo tempo)
+    $erros[] = $bd_errno == 1062
+      ? 'Já existe uma conta com este e-mail ou CPF.'
+      : 'Não foi possível criar a conta agora. Tente novamente em instantes.';
   }
 }
 
@@ -135,6 +150,7 @@ include 'topo.php';
   <p class="cinza">Estes dados ajudam o hemocentro a organizar a sua doação.</p>
 
   <form class="card" method="post" action="cadastro.php">
+    <input type="hidden" name="csrf" value="<?= esc(csrf_token()) ?>">
 
     <?php if ($erros): ?>
     <div class="erros" role="alert">
@@ -153,7 +169,6 @@ include 'topo.php';
     <h3>Contato</h3>
     <div class="campos">
       <label>E-mail <input name="email" type="email" value="<?= antigo('email') ?>" autocomplete="email" required></label>
-      <label>Telefone / WhatsApp <input name="telefone" value="<?= antigo('telefone') ?>" type="tel" autocomplete="tel" placeholder="(16) 90000-0000"></label>
       <label>Cidade <input name="cidade" value="<?= antigo('cidade') ?>" placeholder="Ex.: Araraquara" required></label>
     </div>
 
@@ -181,8 +196,7 @@ include 'topo.php';
       <label>Senha <input name="senha" type="password" minlength="8" autocomplete="new-password" required></label>
       <label>Confirmar senha <input name="senha2" type="password" minlength="8" autocomplete="new-password" required></label>
     </div>
-
-    <label class="check"><input type="checkbox" name="lembretes"<?= $lembretes_marcado ? ' checked' : '' ?>><span>Quero receber lembretes de campanhas por e-mail e WhatsApp</span></label>
+    
     <label class="check"><input type="checkbox" name="requisitos"<?= isset($_POST['requisitos']) ? ' checked' : '' ?> required><span>Li e estou ciente dos requisitos necessários para doação de sangue</span></label>
     <label class="check"><input type="checkbox" name="consent_saude"<?= isset($_POST['consent_saude']) ? ' checked' : '' ?> required><span>Autorizo o tratamento dos meus dados de saúde (tipo sanguíneo e histórico de doação) para organizar minhas inscrições, conforme a <a href="termos.php#saude" target="_blank" rel="noopener">Política de Privacidade</a></span></label>
     <label class="check"><input type="checkbox" name="termos"<?= isset($_POST['termos']) ? ' checked' : '' ?> required><span>Li e aceito os <a href="termos.php#termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="termos.php#privacidade" target="_blank" rel="noopener">Política de Privacidade</a></span></label>

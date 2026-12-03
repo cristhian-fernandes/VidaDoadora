@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 if (!csrf_ok()) {
   $_SESSION['erro_admin'] = 'Não foi possível confirmar a ação. Atualize a página e tente de novo.';
 } else {
-  [$ok, $msg] = decidir_hemocentro($pdo, (int) campo('id'), campo('acao'), campo('motivo'));
+  [$ok, $msg] = decidir_hemocentro($con, (int) campo('id'), campo('acao'), campo('motivo'));
   $_SESSION[$ok ? 'aviso_admin' : 'erro_admin'] = $msg;
 }
 

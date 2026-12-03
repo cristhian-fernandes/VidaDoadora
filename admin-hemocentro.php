@@ -8,6 +8,7 @@
    O motivo é gravado em tb_hemocentros.motivo_status e aparece para o responsável no painel dele.
    Hemocentro que não está 'aprovado' deixa de aparecer no site (ver dados.php) e não publica campanhas. */
 include 'painel_base.php';
+include 'topo.php';
 
 if (!$eh_admin) {
   header('Location: painel.php');
@@ -23,16 +24,15 @@ function formatar_telefone($n) {
 
 $id = (int) ($_GET['id'] ?? 0);
 
-$sql = $pdo->prepare('SELECT h.id_hemocentro, h.razao_social, h.cnpj, h.cnes, h.email_institucional, h.telefone, h.cidade, h.uf,
+$sql = executar($con, 'SELECT h.id_hemocentro, h.razao_social, h.cnpj, h.cnes, h.email_institucional, h.telefone, h.cidade, h.uf,
                              h.cargo_responsavel, h.documento_path, h.status, h.motivo_status, h.aprovado_em, h.criado_em,
                              u.nome AS resp_nome, u.email AS resp_email, u.cpf AS resp_cpf, u.telefone AS resp_telefone,
                              a.nome AS analisado_por
                         FROM tb_hemocentros h
                         JOIN tb_usuarios u ON u.id_usuario = h.id_responsavel_fk
                         LEFT JOIN tb_usuarios a ON a.id_usuario = h.aprovado_por_fk
-                       WHERE h.id_hemocentro = ?');
-$sql->execute([$id]);
-$h = $sql->fetch() ?: null;
+                       WHERE h.id_hemocentro = ?', [$id]);
+$h = linha($sql) ?: null;
 
 $rotulos = ['pendente' => 'Pendente', 'aprovado' => 'Aprovado', 'rejeitado' => 'Rejeitado', 'suspenso' => 'Suspenso'];
 $classes = ['pendente' => 'pend', 'aprovado' => 'ok', 'rejeitado' => 'alerta', 'suspenso' => 'alerta'];
@@ -53,7 +53,7 @@ if ($h && $_SERVER['REQUEST_METHOD'] === 'POST') {
   } elseif (!in_array($h['status'], $acoes[$acao]['de'], true)) {
     $erros[] = 'Esse cadastro mudou de situação. Confira a situação atual abaixo.';
   } else {
-    [$ok, $msg] = decidir_hemocentro($pdo, $id, $acao, $motivo);
+    [$ok, $msg] = decidir_hemocentro($con, $id, $acao, $motivo);
     if ($ok) {
       $_SESSION['aviso_admin'] = $msg;
       header('Location: admin-requisicoes.php' . ($h['status'] === 'pendente' ? '' : '?status=' . $acoes[$acao]['novo']));   // sai da fila de pendentes, ou vai para a lista da nova situação
@@ -109,10 +109,10 @@ $titulo = 'VidaDoadora — Analisar hemocentro';
         <dl><dt>Telefone</dt><dd><?= $h['resp_telefone'] ? esc(formatar_telefone($h['resp_telefone'])) : '<span class="cinza">Não informado</span>' ?></dd></dl>
 
         <h3>Cadastro</h3>
-        <dl><dt>Enviado em</dt><dd><?= esc((new DateTimeImmutable($h['criado_em']))->format('d/m/Y H:i')) ?></dd></dl>
+        <dl><dt>Enviado em</dt><dd><?= esc(data_hora_br($h['criado_em'])) ?></dd></dl>
         <dl><dt>Documento anexado</dt><dd><a href="admin-documento.php?id=<?= (int) $h['id_hemocentro'] ?>" target="_blank" rel="noopener">Abrir documento</a></dd></dl>
         <?php if ($h['aprovado_em']): ?>
-        <dl><dt>Última decisão</dt><dd><?= esc((new DateTimeImmutable($h['aprovado_em']))->format('d/m/Y H:i')) ?><?= $h['analisado_por'] ? ' por ' . esc($h['analisado_por']) : '' ?></dd></dl>
+        <dl><dt>Última decisão</dt><dd><?= esc(data_hora_br($h['aprovado_em'])) ?><?= $h['analisado_por'] ? ' por ' . esc($h['analisado_por']) : '' ?></dd></dl>
         <?php endif; ?>
         <?php if ($h['motivo_status']): ?>
         <dl><dt>Motivo informado</dt><dd><?= nl2br(esc($h['motivo_status'])) ?></dd></dl>
@@ -163,5 +163,7 @@ $titulo = 'VidaDoadora — Analisar hemocentro';
   </main>
 
 </div>
+
+<?php include 'rodape.php'; ?>
 </body>
 </html>

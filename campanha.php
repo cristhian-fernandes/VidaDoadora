@@ -27,7 +27,7 @@ if (!$camp) {
   } elseif (!csrf_ok()) {
     $erros[] = 'Não foi possível confirmar a ação. Atualize a página e tente de novo.';
   } else {
-    $minhas = inscricoes_do_usuario($pdo, $campanhas, $id_usuario);
+    $minhas = inscricoes_do_usuario($con, $campanhas, $id_usuario);
 
     if ($camp['status'] != 'Aberta') {
       $erros[] = 'As inscrições desta campanha ainda não estão abertas.';
@@ -52,24 +52,23 @@ if (!$camp) {
     if (!$erros) {
       // o id do horário vem da lista carregada do banco (nunca do que o navegador mandou)
       $enviar_em = isset($_POST['lembrete']) ? quando_lembrar($horario) : null;
-      $erro = inscrever($pdo, $id_usuario, $id, $horario['id'], $enviar_em);
+      $erro = inscrever($con, $id_usuario, $id, $horario['id'], $enviar_em);
 
       if ($erro !== '') {
         $erros[] = $erro;
       } else {
-        $sql = $pdo->prepare('SELECT email FROM tb_usuarios WHERE id_usuario = ?');
-        $sql->execute([$id_usuario]);
+        $sql = executar($con, 'SELECT email FROM tb_usuarios WHERE id_usuario = ?', [$id_usuario]);
         $unidade = $camp['unidades'][$u];
         $confirmada = [
           'nome'     => $_SESSION['usuario']['nome'],
-          'email'    => (string) $sql->fetchColumn(),
+          'email'    => (string) coluna($sql),
           'unidade'  => $unidade['nome'],
           'endereco' => $unidade['endereco'] . ', ' . $unidade['cidade'],
           'hora'     => $horario['hora'],
           'data'     => $horario['data'],
           'lembrete' => $enviar_em !== null,
         ];
-        $campanhas = carregar_campanhas($pdo);   // vagas já sem a que foi usada
+        $campanhas = carregar_campanhas($con);   // vagas já sem a que foi usada
         $camp = $campanhas[$id];
       }
     }
@@ -95,7 +94,7 @@ include 'topo.php';
   $aberta = $camp['status'] == 'Aberta';
   // o lembrete vem marcado, a não ser que a pessoa tenha desmarcado e enviado
   $lembrete_marcado = $_SERVER['REQUEST_METHOD'] !== 'POST' || isset($_POST['lembrete']);
-  $minhas      = $eh_doador ? inscricoes_do_usuario($pdo, $campanhas, $id_usuario) : [];
+  $minhas      = $eh_doador ? inscricoes_do_usuario($con, $campanhas, $id_usuario) : [];
   $ja_inscrito = inscricao_confirmada_na_campanha($minhas, $id);
 ?>
 
@@ -129,7 +128,7 @@ include 'topo.php';
       <h2>Antes de doar</h2>
       <ul class="lista cinza">
         <li>Leve um documento oficial com foto</li>
-        <li>Alimente-se e beba água</li>
+        <li>Alimente-se conscientemente e beba água</li>
         <li>Confira os requisitos no site do hemocentro ou na página <a href="como-doar.php">Como doar</a></li>
       </ul>
     </div>

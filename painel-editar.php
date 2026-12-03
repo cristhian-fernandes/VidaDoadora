@@ -8,6 +8,7 @@
      - cancelar a campanha cancela as inscrições confirmadas e apaga os lembretes pendentes.
    Salva tudo numa transação: ou grava a edição inteira, ou nada. */
 include 'painel_base.php';
+include 'topo.php';
 
 // Lê um campo aninhado do formulário (ex.: loc[3][rua], vagas[12]). Sempre devolve texto.
 function campo_em($grupo, $id, $nome = null) {
@@ -33,14 +34,13 @@ $camp  = null;
 
 // A campanha precisa ser deste hemocentro (o admin não edita: ele não pertence a um hemocentro).
 if ($pode_criar && $id > 0) {
-  $sql = $pdo->prepare('SELECT id_campanha, nome, descricao, data_inicio, data_fim, status, inscricoes_abrem_em
+  $sql = executar($con, 'SELECT id_campanha, nome, descricao, data_inicio, data_fim, status, inscricoes_abrem_em
                           FROM tb_campanhas
-                         WHERE id_campanha = ? AND id_hemocentro_fk = ?');
-  $sql->execute([$id, $id_hemo]);
-  $camp = $sql->fetch() ?: null;
+                         WHERE id_campanha = ? AND id_hemocentro_fk = ?', [$id, $id_hemo]);
+  $camp = linha($sql) ?: null;
 }
 
-$hoje     = (new DateTimeImmutable('today'))->format('Y-m-d');
+$hoje     = date('Y-m-d');
 $editavel = $camp && in_array($camp['status'], ['rascunho', 'publicada'], true) && $camp['data_fim'] >= $hoje;
 $um_dia   = $camp && $camp['data_inicio'] === $camp['data_fim'];   // o painel só cria campanhas de um dia
 
@@ -49,15 +49,14 @@ $horarios = [];   // id_loc_camp => [id_horario => linha]
 $ativos   = 0;    // inscrições que ocupam vaga (confirmadas + compareceu)
 
 if ($editavel) {
-  $sql = $pdo->prepare('SELECT id_loc_camp, `local`, rua, numero, bairro, cidade, uf
-                          FROM tb_loc_camps WHERE id_campanha_fk = ? ORDER BY id_loc_camp');
-  $sql->execute([$id]);
-  foreach ($sql as $l) {
+  $sql = executar($con, 'SELECT id_loc_camp, `local`, rua, numero, bairro, cidade, uf
+                          FROM tb_loc_camps WHERE id_campanha_fk = ? ORDER BY id_loc_camp', [$id]);
+  foreach (linhas($sql) as $l) {
     $locais[(int) $l['id_loc_camp']] = $l;
   }
 
   // 'ocupadas' = inscrições que ocupam vaga; 'registros' = qualquer inscrição (até cancelada) ligada ao horário
-  $sql = $pdo->prepare("SELECT hr.id_horario, hr.id_loc_camp_fk, hr.data_hora, hr.num_vagas,
+  $sql = executar($con, "SELECT hr.id_horario, hr.id_loc_camp_fk, hr.data_hora, hr.num_vagas,
                                (SELECT COUNT(*) FROM tb_inscricoes i
                                  WHERE i.id_horario_fk = hr.id_horario
                                    AND i.status IN ('confirmada', 'compareceu')) AS ocupadas,
@@ -66,9 +65,8 @@ if ($editavel) {
                           FROM tb_horarios hr
                           JOIN tb_loc_camps l ON l.id_loc_camp = hr.id_loc_camp_fk
                          WHERE l.id_campanha_fk = ?
-                         ORDER BY hr.id_loc_camp_fk, hr.data_hora");
-  $sql->execute([$id]);
-  foreach ($sql as $h) {
+                         ORDER BY hr.id_loc_camp_fk, hr.data_hora", [$id]);
+  foreach (linhas($sql) as $h) {
     $horarios[(int) $h['id_loc_camp_fk']][(int) $h['id_horario']] = $h;
     $ativos += (int) $h['ocupadas'];
   }
@@ -101,12 +99,12 @@ if ($editavel && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $data_nova = $camp['data_inicio'];
     if ($um_dia) {
       $d = data_valida(campo('data'));
-      if (!$d) {
+      if ($d === null) {
         $erros[] = 'Informe uma data válida para a campanha.';
-      } elseif ($d->format('Y-m-d') !== $camp['data_inicio'] && $d < new DateTimeImmutable('today')) {
+      } elseif (date('Y-m-d', $d) !== $camp['data_inicio'] && $d < strtotime('today')) {
         $erros[] = 'A nova data da campanha não pode estar no passado.';
       } else {
-        $data_nova = $d->format('Y-m-d');
+        $data_nova = date('Y-m-d', $d);
       }
     }
     $ref = data_valida($data_nova);
@@ -114,13 +112,13 @@ if ($editavel && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $abrem    = campo('abrem');
     $abrem_em = null;
     if ($abrem !== '') {
-      $a = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $abrem);
-      if (!$a || $a->format('Y-m-d\TH:i') !== $abrem) {
+      $a = data_hora_valida($abrem);
+      if ($a === null) {
         $erros[] = 'Data de abertura das inscrições inválida.';
-      } elseif ($a >= $ref->modify('+1 day')) {
+      } elseif ($a >= strtotime('+1 day', $ref)) {
         $erros[] = 'As inscrições precisam abrir até o dia da campanha.';
       } else {
-        $abrem_em = $a->format('Y-m-d H:i:s');
+        $abrem_em = date('Y-m-d H:i:s', $a);
       }
     }
 
@@ -185,14 +183,14 @@ if ($editavel && $_SERVER['REQUEST_METHOD'] === 'POST') {
       if ($um_dia && $nh !== '') {
         $t  = hora_valida($nh);
         $nv = campo_em('novo_vagas', $idl);
-        if (!$t) {
+        if ($t === null) {
           $erros[] = 'Horário novo inválido.';
         } elseif (!vagas_validas($nv)) {
           $erros[] = 'Vagas do horário novo: de 1 a 500.';
-        } elseif (in_array($t->format('H:i'), $horas, true)) {
-          $erros[] = 'Já existe um horário às ' . $t->format('H:i') . ' nesse local.';
+        } elseif (in_array(hora_texto($t), $horas, true)) {
+          $erros[] = 'Já existe um horário às ' . hora_texto($t) . ' nesse local.';
         } else {
-          $novos[$idl] = [$t->format('H:i'), (int) $nv];
+          $novos[$idl] = [hora_texto($t), (int) $nv];
           $restam++;
         }
       }
@@ -209,97 +207,117 @@ if ($editavel && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$erros) {
       $mudou_data = $data_nova !== $camp['data_inicio'];
       $agora      = date('Y-m-d H:i:s');
-      try {
-        $pdo->beginTransaction();
+      $ok         = mysqli_begin_transaction($con);
+      $conflito   = '';   // preenchido quando alguém se inscreveu no meio tempo (não é erro do banco)
 
-        // trava os horários que perdem vagas ou saem, e confere de novo (alguém pode ter se inscrito agora há pouco)
-        $trava = $pdo->prepare('SELECT num_vagas FROM tb_horarios WHERE id_horario = ? FOR UPDATE');
-        $conta = $pdo->prepare("SELECT COUNT(*) FROM tb_inscricoes WHERE id_horario_fk = ? AND status IN ('confirmada', 'compareceu')");
-        $todas = $pdo->prepare('SELECT COUNT(*) FROM tb_inscricoes WHERE id_horario_fk = ?');
+      // trava os horários que perdem vagas ou saem, e confere de novo (alguém pode ter se inscrito agora há pouco)
+      if ($ok) {
         foreach ($mudar_vagas as $idh => $nv) {
-          $trava->execute([$idh]);
-          $trava->fetchColumn();
-          $conta->execute([$idh]);
-          if ((int) $conta->fetchColumn() > $nv) {
-            throw new DomainException('Alguém acabou de se inscrever em um horário e as vagas ficariam abaixo do número de inscritos. Confira e salve de novo.');
+          $trava = executar($con, 'SELECT num_vagas FROM tb_horarios WHERE id_horario = ? FOR UPDATE', [$idh]);
+          coluna($trava);
+          $conta = executar($con, "SELECT COUNT(*) FROM tb_inscricoes WHERE id_horario_fk = ? AND status IN ('confirmada', 'compareceu')", [$idh]);
+          if (!$trava || !$conta) {
+            $ok = false;
+            break;
+          }
+          if ((int) coluna($conta) > $nv) {
+            $conflito = 'Alguém acabou de se inscrever em um horário e as vagas ficariam abaixo do número de inscritos. Confira e salve de novo.';
+            break;
           }
         }
+      }
+      if ($ok && $conflito === '') {
         foreach ($remover as $idh) {
-          $trava->execute([$idh]);
-          $trava->fetchColumn();
-          $todas->execute([$idh]);
-          if ((int) $todas->fetchColumn() > 0) {
-            throw new DomainException('Alguém acabou de se inscrever em um horário que você queria remover. Confira e salve de novo.');
+          $trava = executar($con, 'SELECT num_vagas FROM tb_horarios WHERE id_horario = ? FOR UPDATE', [$idh]);
+          coluna($trava);
+          $conta = executar($con, 'SELECT COUNT(*) FROM tb_inscricoes WHERE id_horario_fk = ?', [$idh]);
+          if (!$trava || !$conta) {
+            $ok = false;
+            break;
+          }
+          if ((int) coluna($conta) > 0) {
+            $conflito = 'Alguém acabou de se inscrever em um horário que você queria remover. Confira e salve de novo.';
+            break;
           }
         }
+      }
+
+      // Monta a lista de comandos (na ordem em que devem rodar) e executa até o primeiro que falhar.
+      if ($ok && $conflito === '') {
+        $comandos = [];
 
         // campanha (campanha de um dia: início e fim acompanham a data)
         $fim = $um_dia ? $data_nova : $camp['data_fim'];
-        $pdo->prepare('UPDATE tb_campanhas
-                          SET nome = ?, descricao = ?, data_inicio = ?, data_fim = ?, status = ?, inscricoes_abrem_em = ?
-                        WHERE id_campanha = ? AND id_hemocentro_fk = ?')
-            ->execute([$nome, $descricao, $data_nova, $fim, $novo_status, $abrem_em, $id, $id_hemo]);
+        $comandos[] = ['UPDATE tb_campanhas
+                           SET nome = ?, descricao = ?, data_inicio = ?, data_fim = ?, status = ?, inscricoes_abrem_em = ?
+                         WHERE id_campanha = ? AND id_hemocentro_fk = ?',
+                       [$nome, $descricao, $data_nova, $fim, $novo_status, $abrem_em, $id, $id_hemo]];
 
         // locais
-        $upl = $pdo->prepare('UPDATE tb_loc_camps SET `local` = ?, rua = ?, numero = ?, bairro = ?, cidade = ?, uf = ?
-                               WHERE id_loc_camp = ? AND id_campanha_fk = ?');
         foreach ($loc_novo as $idl => $x) {
-          $upl->execute([$x['local'], $x['rua'], $x['numero'], $x['bairro'], $x['cidade'], $x['uf'], $idl, $id]);
+          $comandos[] = ['UPDATE tb_loc_camps SET `local` = ?, rua = ?, numero = ?, bairro = ?, cidade = ?, uf = ?
+                           WHERE id_loc_camp = ? AND id_campanha_fk = ?',
+                         [$x['local'], $x['rua'], $x['numero'], $x['bairro'], $x['cidade'], $x['uf'], $idl, $id]];
         }
 
         // horários: remover, mudar vagas, adicionar
-        $del = $pdo->prepare('DELETE hr FROM tb_horarios hr
-                                JOIN tb_loc_camps l ON l.id_loc_camp = hr.id_loc_camp_fk
-                               WHERE hr.id_horario = ? AND l.id_campanha_fk = ?');
         foreach ($remover as $idh) {
-          $del->execute([$idh, $id]);
+          $comandos[] = ['DELETE hr FROM tb_horarios hr
+                            JOIN tb_loc_camps l ON l.id_loc_camp = hr.id_loc_camp_fk
+                           WHERE hr.id_horario = ? AND l.id_campanha_fk = ?', [$idh, $id]];
         }
-        $upv = $pdo->prepare('UPDATE tb_horarios hr
-                                JOIN tb_loc_camps l ON l.id_loc_camp = hr.id_loc_camp_fk
-                                 SET hr.num_vagas = ?
-                               WHERE hr.id_horario = ? AND l.id_campanha_fk = ?');
         foreach ($mudar_vagas as $idh => $nv) {
-          $upv->execute([$nv, $idh, $id]);
+          $comandos[] = ['UPDATE tb_horarios hr
+                            JOIN tb_loc_camps l ON l.id_loc_camp = hr.id_loc_camp_fk
+                             SET hr.num_vagas = ?
+                           WHERE hr.id_horario = ? AND l.id_campanha_fk = ?', [$nv, $idh, $id]];
         }
         if ($mudou_data) {
           // todos os horários vão para o novo dia, mantendo a hora de cada um
-          $pdo->prepare("UPDATE tb_horarios hr
-                           JOIN tb_loc_camps l ON l.id_loc_camp = hr.id_loc_camp_fk
-                            SET hr.data_hora = CONCAT(?, ' ', TIME(hr.data_hora))
-                          WHERE l.id_campanha_fk = ?")
-              ->execute([$data_nova, $id]);
+          $comandos[] = ["UPDATE tb_horarios hr
+                            JOIN tb_loc_camps l ON l.id_loc_camp = hr.id_loc_camp_fk
+                             SET hr.data_hora = CONCAT(?, ' ', TIME(hr.data_hora))
+                           WHERE l.id_campanha_fk = ?", [$data_nova, $id]];
         }
-        $ins = $pdo->prepare('INSERT INTO tb_horarios (id_loc_camp_fk, data_hora, num_vagas) VALUES (?, ?, ?)');
         foreach ($novos as $idl => $nv) {
-          $ins->execute([$idl, $data_nova . ' ' . $nv[0] . ':00', $nv[1]]);
+          $comandos[] = ['INSERT INTO tb_horarios (id_loc_camp_fk, data_hora, num_vagas) VALUES (?, ?, ?)',
+                         [$idl, $data_nova . ' ' . $nv[0] . ':00', $nv[1]]];
         }
 
         if ($novo_status === 'cancelada') {
           // campanha cancelada: libera as vagas e não manda mais lembrete
-          $pdo->prepare("DELETE lb FROM tb_lembretes lb
-                           JOIN tb_inscricoes i ON i.id_inscricao = lb.id_inscricao_fk
-                           JOIN tb_horarios hr  ON hr.id_horario = i.id_horario_fk
-                           JOIN tb_loc_camps l  ON l.id_loc_camp = hr.id_loc_camp_fk
-                          WHERE l.id_campanha_fk = ? AND lb.status = 'pendente'")
-              ->execute([$id]);
-          $pdo->prepare("UPDATE tb_inscricoes i
-                           JOIN tb_horarios hr ON hr.id_horario = i.id_horario_fk
-                           JOIN tb_loc_camps l ON l.id_loc_camp = hr.id_loc_camp_fk
-                            SET i.status = 'cancelada'
-                          WHERE l.id_campanha_fk = ? AND i.status = 'confirmada'")
-              ->execute([$id]);
+          $comandos[] = ["DELETE lb FROM tb_lembretes lb
+                            JOIN tb_inscricoes i ON i.id_inscricao = lb.id_inscricao_fk
+                            JOIN tb_horarios hr  ON hr.id_horario = i.id_horario_fk
+                            JOIN tb_loc_camps l  ON l.id_loc_camp = hr.id_loc_camp_fk
+                           WHERE l.id_campanha_fk = ? AND lb.status = 'pendente'", [$id]];
+          $comandos[] = ["UPDATE tb_inscricoes i
+                            JOIN tb_horarios hr ON hr.id_horario = i.id_horario_fk
+                            JOIN tb_loc_camps l ON l.id_loc_camp = hr.id_loc_camp_fk
+                             SET i.status = 'cancelada'
+                           WHERE l.id_campanha_fk = ? AND i.status = 'confirmada'", [$id]];
         } elseif ($mudou_data) {
           // lembretes pendentes seguem o novo dia: 1 dia antes do horário (ou agora, se esse ponto já passou)
-          $pdo->prepare("UPDATE tb_lembretes lb
-                           JOIN tb_inscricoes i ON i.id_inscricao = lb.id_inscricao_fk
-                           JOIN tb_horarios hr  ON hr.id_horario = i.id_horario_fk
-                           JOIN tb_loc_camps l  ON l.id_loc_camp = hr.id_loc_camp_fk
-                            SET lb.enviar_em = GREATEST(CAST(? AS DATETIME), hr.data_hora - INTERVAL 1 DAY)
-                          WHERE l.id_campanha_fk = ? AND lb.status = 'pendente' AND i.status = 'confirmada'")
-              ->execute([$agora, $id]);
+          $comandos[] = ["UPDATE tb_lembretes lb
+                            JOIN tb_inscricoes i ON i.id_inscricao = lb.id_inscricao_fk
+                            JOIN tb_horarios hr  ON hr.id_horario = i.id_horario_fk
+                            JOIN tb_loc_camps l  ON l.id_loc_camp = hr.id_loc_camp_fk
+                             SET lb.enviar_em = GREATEST(CAST(? AS DATETIME), hr.data_hora - INTERVAL 1 DAY)
+                           WHERE l.id_campanha_fk = ? AND lb.status = 'pendente' AND i.status = 'confirmada'", [$agora, $id]];
         }
 
-        $pdo->commit();
+        foreach ($comandos as $c) {
+          if (!executar($con, $c[0], $c[1])) {
+            $ok = false;
+            break;
+          }
+        }
+        if ($ok) {
+          $ok = mysqli_commit($con);
+        }
+      }
+
+      if ($ok && $conflito === '') {
         if ($novo_status === 'cancelada') {
           $_SESSION['aviso_painel'] = 'Campanha cancelada. As inscrições confirmadas foram canceladas.';
         } elseif ($camp['status'] === 'rascunho' && $novo_status === 'publicada') {
@@ -309,13 +327,10 @@ if ($editavel && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header('Location: painel.php');
         exit;
-      } catch (DomainException $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        $erros[] = $e->getMessage();
-      } catch (PDOException $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        $erros[] = 'Não foi possível salvar as alterações. Tente de novo.';
       }
+
+      mysqli_rollback($con);
+      $erros[] = $conflito !== '' ? $conflito : 'Não foi possível salvar as alterações. Tente de novo.';
     }
   }
 }
@@ -380,11 +395,11 @@ $titulo = 'VidaDoadora — Editar campanha';
       <?php if ($um_dia): ?>
       <label>Data <input name="data" type="date" value="<?= $val('data', $camp['data_inicio']) ?>" required></label>
       <?php else: ?>
-      <p class="cinza pequeno">Campanha de vários dias (<?= esc((new DateTimeImmutable($camp['data_inicio']))->format('d/m/Y')) ?> a <?= esc((new DateTimeImmutable($camp['data_fim']))->format('d/m/Y')) ?>): as datas e a inclusão de horários não podem ser alteradas por aqui.</p>
+      <p class="cinza pequeno">Campanha de vários dias (<?= esc(data_br($camp['data_inicio'])) ?> a <?= esc(data_br($camp['data_fim'])) ?>): as datas e a inclusão de horários não podem ser alteradas por aqui.</p>
       <?php endif; ?>
 
       <label>Inscrições abrem em (opcional)
-        <input name="abrem" type="datetime-local" value="<?= $val('abrem', $camp['inscricoes_abrem_em'] ? (new DateTimeImmutable($camp['inscricoes_abrem_em']))->format('Y-m-d\TH:i') : '') ?>">
+        <input name="abrem" type="datetime-local" value="<?= $val('abrem', $camp['inscricoes_abrem_em'] ? date('Y-m-d\TH:i', strtotime($camp['inscricoes_abrem_em'])) : '') ?>">
       </label>
 
       <label>Situação
@@ -449,5 +464,7 @@ $titulo = 'VidaDoadora — Editar campanha';
   </main>
 
 </div>
+
+<?php include 'rodape.php'; ?>
 </body>
 </html>

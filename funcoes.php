@@ -24,16 +24,54 @@ function so_numeros($texto) {
   return preg_replace('/\D/', '', $texto);
 }
 
-// Lê uma data "aaaa-mm-dd" (como vem do campo de data). Devolve null se for inválida (ex.: 2026-02-31).
+/* ---------- Datas e horas (sem objetos: só funções do PHP) ----------
+   Uma data é guardada como "timestamp" (número de segundos), que dá para comparar com < e >,
+   formatar com date() e somar com strtotime('+1 day', $data). */
+
+// Lê uma data "aaaa-mm-dd" (como vem do campo de data). Devolve o timestamp da meia-noite
+// desse dia, ou null se for inválida (ex.: 2026-02-31). Confira com "=== null".
 function data_valida($texto) {
-  $data = DateTimeImmutable::createFromFormat('!Y-m-d', $texto);
-  return ($data && $data->format('Y-m-d') === $texto) ? $data : null;
+  if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $texto, $p)) return null;
+  if (!checkdate((int) $p[2], (int) $p[3], (int) $p[1])) return null;
+  return mktime(0, 0, 0, (int) $p[2], (int) $p[3], (int) $p[1]);
 }
 
-// Lê uma hora "hh:mm" (como vem do campo de hora). Devolve null se for inválida.
+// Lê uma data e hora "aaaa-mm-ddThh:mm" (campo datetime-local). Devolve o timestamp ou null se for inválida.
+function data_hora_valida($texto) {
+  if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/', $texto, $p)) return null;
+  if (!checkdate((int) $p[2], (int) $p[3], (int) $p[1]) || (int) $p[4] > 23 || (int) $p[5] > 59) return null;
+  return mktime((int) $p[4], (int) $p[5], 0, (int) $p[2], (int) $p[3], (int) $p[1]);
+}
+
+// Lê uma hora "hh:mm" (como vem do campo de hora). Devolve os minutos desde a meia-noite
+// (09:30 vira 570), ou null se for inválida. Confira com "=== null".
 function hora_valida($texto) {
-  $hora = DateTimeImmutable::createFromFormat('!H:i', $texto);
-  return ($hora && $hora->format('H:i') === $texto) ? $hora : null;
+  if (!preg_match('/^(\d{2}):(\d{2})$/', $texto, $p)) return null;
+  if ((int) $p[1] > 23 || (int) $p[2] > 59) return null;
+  return (int) $p[1] * 60 + (int) $p[2];
+}
+
+// Minutos desde a meia-noite -> "hh:mm" (570 vira "09:30").
+function hora_texto($minutos) {
+  return sprintf('%02d:%02d', intdiv($minutos, 60), $minutos % 60);
+}
+
+// Data do banco ("aaaa-mm-dd" ou "aaaa-mm-dd hh:mm:ss") -> "dd/mm/aaaa".
+function data_br($texto) {
+  return date('d/m/Y', strtotime($texto));
+}
+
+// Data e hora do banco -> "dd/mm/aaaa hh:mm".
+function data_hora_br($texto) {
+  return date('d/m/Y H:i', strtotime($texto));
+}
+
+// Idade em anos completos hoje, a partir da data de nascimento do banco ("aaaa-mm-dd").
+function idade_em_anos($data_nasc) {
+  $nasc  = strtotime($data_nasc);
+  $anos  = (int) date('Y') - (int) date('Y', $nasc);
+  if (date('md') < date('md', $nasc)) $anos--;   // ainda não fez aniversário este ano
+  return $anos;
 }
 
 // Confere os dígitos verificadores do CPF.
@@ -76,10 +114,16 @@ function email_institucional($email) {
   return !in_array($dominio, $gratis);
 }
 
+function hash_senha($email, $senha) {
+  return hash('sha256', strtolower(trim($email)) . $senha);
+}
 
 // Proteção dos formulários que alteram dados (cancelar, remarcar): o formulário leva
 // um código guardado na sessão, e só aceitamos o envio se o código voltar igual.
 function csrf_token() {
+  if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+  }
   if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(16));
   }
@@ -87,7 +131,11 @@ function csrf_token() {
 }
 
 function csrf_ok() {
-  return isset($_SESSION['csrf'], $_POST['csrf']) && is_string($_POST['csrf'])
+  if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+  }
+  return isset($_SESSION['csrf'], $_POST['csrf'])
+      && is_string($_POST['csrf'])
       && hash_equals($_SESSION['csrf'], $_POST['csrf']);
 }
 
@@ -100,4 +148,23 @@ function entrar_na_conta($id, $nome, $perfil, $foto = null) {
   }
   session_regenerate_id(true);   // novo código de sessão a cada entrada
   $_SESSION['usuario'] = ['id' => (int) $id, 'nome' => $nome, 'perfil' => $perfil, 'foto' => $foto];
+}
+
+// Ordenação por clique no cabeçalho. $colunas = ['chave' => 'expressão SQL'] (lista fixa no código:
+// nada que vem da URL entra no SQL). Devolve [chave, 'asc'|'desc'].
+function ordem_atual($colunas, $padrao, $dir_padrao = 'asc') {
+  $o = (string) ($_GET['ordem'] ?? '');
+  if (!isset($colunas[$o])) return [$padrao, $dir_padrao];
+  return [$o, ($_GET['dir'] ?? '') === 'desc' ? 'desc' : 'asc'];
+}
+
+// Cabeçalho <th> clicável: mantém os filtros da URL e inverte a direção ao clicar de novo.
+function th_ordem($chave, $texto, $ordem, $dir) {
+  $q = $_GET;
+  unset($q['pagina'], $q['csv']);
+  $q['ordem'] = $chave;
+  $q['dir']   = ($ordem === $chave && $dir === 'asc') ? 'desc' : 'asc';
+  $ativa = $ordem === $chave;
+  return '<th' . ($ativa ? ' aria-sort="' . ($dir === 'asc' ? 'ascending' : 'descending') . '"' : '') . '>'
+       . '<a href="?' . esc(http_build_query($q)) . '">' . esc($texto) . ($ativa ? ($dir === 'asc' ? ' ▲' : ' ▼') : '') . '</a></th>';
 }

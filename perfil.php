@@ -2,7 +2,7 @@
 /* perfil.php — foto de perfil do usuário logado: enviar, trocar e remover.
    O arquivo vai para imagens/fotos/ e o caminho fica em tb_usuarios.foto_path. */
 include 'funcoes.php';
-include 'conexao.php';
+include_once 'conexao.php';
 
 if (session_status() === PHP_SESSION_NONE) {
   session_start();
@@ -26,10 +26,9 @@ function apagar_foto($caminho) {
 }
 
 // Foto que está no banco agora.
-function foto_atual($pdo, $id) {
-  $sql = $pdo->prepare('SELECT foto_path FROM tb_usuarios WHERE id_usuario = ?');
-  $sql->execute([$id]);
-  return $sql->fetchColumn() ?: null;
+function foto_atual($con, $id) {
+  $sql = executar($con, 'SELECT foto_path FROM tb_usuarios WHERE id_usuario = ?', [$id]);
+  return coluna($sql) ?: null;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -60,16 +59,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if (!move_uploaded_file($arq['tmp_name'], $pasta . $arquivo)) {
         $erros[] = 'Não foi possível salvar a foto. Tente de novo.';
       } else {
-        $antiga = foto_atual($pdo, $id);
-        $pdo->prepare('UPDATE tb_usuarios SET foto_path = ? WHERE id_usuario = ?')
-            ->execute(['imagens/fotos/' . $arquivo, $id]);
+        $antiga = foto_atual($con, $id);
+        executar($con, 'UPDATE tb_usuarios SET foto_path = ? WHERE id_usuario = ?', ['imagens/fotos/' . $arquivo, $id]);
         apagar_foto($antiga);   // trocar a foto não deixa a antiga ocupando espaço
         $aviso = 'Foto atualizada.';
       }
     }
   } elseif ($acao === 'remover') {
-    $antiga = foto_atual($pdo, $id);
-    $pdo->prepare('UPDATE tb_usuarios SET foto_path = NULL WHERE id_usuario = ?')->execute([$id]);
+    $antiga = foto_atual($con, $id);
+    executar($con, 'UPDATE tb_usuarios SET foto_path = NULL WHERE id_usuario = ?', [$id]);
     apagar_foto($antiga);
     $aviso = 'Foto removida.';
   } else {
@@ -88,7 +86,7 @@ $aviso = $_SESSION['aviso'] ?? '';
 unset($_SESSION['aviso']);
 
 // o cabeçalho (topo.php) lê a foto da sessão, então ela é atualizada com o que está no banco
-$foto = foto_atual($pdo, $id);
+$foto = foto_atual($con, $id);
 $_SESSION['usuario']['foto'] = $foto;
 
 $titulo = 'VidaDoadora — Meu perfil';

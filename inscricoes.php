@@ -5,6 +5,7 @@
 include 'dados.php';
 include 'funcoes.php';
 
+
 if (empty($_SESSION['usuario'])) {
   header('Location: login.php?voltar=inscricoes.php');
   exit;
@@ -19,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
   // a inscrição precisa ser DESTE usuário (a lista só traz as dele)
   $insc = null;
-  foreach (inscricoes_do_usuario($pdo, $campanhas, $id_usuario) as $i) {
+  foreach (inscricoes_do_usuario($con, $campanhas, $id_usuario) as $i) {
     if ($i['id'] === (int) campo('inscricao')) $insc = $i;
   }
 
@@ -30,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   } elseif (campanha_ja_aconteceu($campanhas[$insc['campanha']])) {
     $erros[] = 'Essa campanha já aconteceu, então a inscrição não pode mais ser alterada.';
   } elseif ($acao === 'cancelar') {
-    if (cancelar_inscricao($pdo, $id_usuario, $insc['id'])) {
+    if (cancelar_inscricao($con, $id_usuario, $insc['id'])) {
       $aviso = 'Inscrição cancelada. A vaga foi liberada para outras pessoas.';
     } else {
       $erros[] = 'Essa inscrição não está mais ativa.';
@@ -49,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($novo['vagas'] - $novo['ocupadas'] <= 0) {
       $erros[] = 'Esse horário não tem mais vagas. Escolha outro.';
     } else {
-      $erro = remarcar_inscricao($pdo, $id_usuario, $insc['id'], $novo['id'], quando_lembrar($novo));
+      $erro = remarcar_inscricao($con, $id_usuario, $insc['id'], $novo['id'], quando_lembrar($novo));
       if ($erro !== '') {
         $erros[] = $erro;
       } else {
@@ -72,12 +73,14 @@ $aviso = $_SESSION['aviso'] ?? '';
 unset($_SESSION['aviso']);
 
 // separa as ativas das canceladas; as ativas ficam em ordem de data e horário
-// (compareceu/faltou são marcados pelo hemocentro e ainda não têm tela aqui)
+// (compareceu/faltou são marcados pelo hemocentro e aparecem no Histórico)
 $ativas = [];
 $canceladas = [];
-foreach (inscricoes_do_usuario($pdo, $campanhas, $id_usuario) as $i) {
+$concluidas = [];
+foreach (inscricoes_do_usuario($con, $campanhas, $id_usuario) as $i) {
   if ($i['status'] == 'confirmada') $ativas[] = $i;
   elseif ($i['status'] == 'cancelada') $canceladas[] = $i;
+  else $concluidas[] = $i;   // compareceu ou faltou
 }
 $chave = function ($i) use ($campanhas) {
   return horario_da_inscricao($campanhas, $i)['ordem'];   // aaaammddhhmm
@@ -105,7 +108,7 @@ include 'topo.php';
   </div>
   <?php endif; ?>
 
-  <?php if (!$ativas && !$canceladas): ?>
+  <?php if (!$ativas && !$canceladas && !$concluidas): ?>
 
   <div class="card">
     <h2>Você ainda não tem inscrições</h2>
@@ -193,6 +196,22 @@ include 'topo.php';
     <?php endif; ?>
   </article>
   <?php endforeach; ?>
+
+  <?php if ($concluidas): ?>
+  <h2>Histórico</h2>
+  <?php foreach ($concluidas as $i):
+    $c   = $campanhas[$i['campanha']];
+    $un  = $c['unidades'][$i['unidade']];
+    $hor = $un['horarios'][$i['horario']];
+    $foi = $i['status'] == 'compareceu';
+  ?>
+  <article class="card insc">
+    <span class="tag<?= $foi ? ' ok' : '' ?>"><?= $foi ? 'Doação realizada' : 'Não compareceu' ?></span>
+    <h3><?= esc($c['nome']) ?></h3>
+    <div class="cinza pequeno"><?= esc($hor['data']) ?> às <?= esc($hor['hora']) ?> · <?= esc($un['nome']) ?></div>
+  </article>
+  <?php endforeach; ?>
+  <?php endif; ?>
 
   <?php if ($canceladas): ?>
   <h2>Canceladas</h2>

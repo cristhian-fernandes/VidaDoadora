@@ -4,6 +4,7 @@
    responsável lê no painel dele). Os botões enviam para admin-decidir.php; "Ver" abre a ficha
    completa com o documento (admin-hemocentro.php). */
 include 'painel_base.php';
+include 'topo.php';
 
 if (!$eh_admin) {
   header('Location: painel.php');
@@ -18,24 +19,27 @@ $filtros = ['pendente' => 'Pendentes', 'aprovado' => 'Aprovados', 'rejeitado' =>
 $f = (string) ($_GET['status'] ?? 'pendente');
 if (!isset($filtros[$f])) $f = 'pendente';
 
+$colunas = ['instituicao' => 'h.razao_social', 'cidade' => 'h.cidade', 'cnpj' => 'h.cnpj',
+            'enviado' => 'h.criado_em', 'situacao' => 'h.status'];
+[$ordem, $dir] = ordem_atual($colunas, 'enviado', $f === 'pendente' ? 'asc' : 'desc');
+
 $rotulos = ['pendente' => 'Pendente', 'aprovado' => 'Aprovado', 'rejeitado' => 'Rejeitado', 'suspenso' => 'Suspenso'];
 $classes = ['pendente' => 'pend', 'aprovado' => 'ok', 'rejeitado' => 'alerta', 'suspenso' => 'alerta'];
 
 // Quantos hemocentros em cada situação.
 $qtd = array_fill_keys(array_keys($rotulos), 0);
-foreach ($pdo->query('SELECT status, COUNT(*) AS n FROM tb_hemocentros GROUP BY status') as $l) {
+foreach (linhas(executar($con, 'SELECT status, COUNT(*) AS n FROM tb_hemocentros GROUP BY status')) as $l) {
   $qtd[$l['status']] = (int) $l['n'];
 }
 $qtd_todos = array_sum($qtd);
 
 // A fila de pendentes anda do mais antigo para o mais novo; os outros filtros mostram o mais recente primeiro.
-$sql = $pdo->prepare('SELECT h.id_hemocentro, h.razao_social, h.cnpj, h.cidade, h.uf, h.status, h.criado_em, u.nome AS responsavel
+$sql = executar($con, 'SELECT h.id_hemocentro, h.razao_social, h.cnpj, h.cidade, h.uf, h.status, h.criado_em, u.nome AS responsavel
                         FROM tb_hemocentros h
                         JOIN tb_usuarios u ON u.id_usuario = h.id_responsavel_fk'
                      . ($f === 'todos' ? '' : ' WHERE h.status = ?')
-                     . ' ORDER BY h.criado_em ' . ($f === 'pendente' ? 'ASC' : 'DESC') . ', h.id_hemocentro');
-$sql->execute($f === 'todos' ? [] : [$f]);
-$lista = $sql->fetchAll();
+                     . ' ORDER BY ' . $colunas[$ordem] . ' ' . $dir . ', h.id_hemocentro', $f === 'todos' ? [] : [$f]);
+$lista = linhas($sql);
 
 $titulo = 'VidaDoadora — Requisições';
 ?>
@@ -78,13 +82,13 @@ $titulo = 'VidaDoadora — Requisições';
       <p class="cinza"><?= $f === 'pendente' ? 'Nenhuma requisição aguardando análise.' : 'Nenhum hemocentro nesta situação.' ?></p>
       <?php else: ?>
       <table>
-        <tr><th>Instituição</th><th>Cidade</th><th>CNPJ</th><th>Enviado em</th><th>Situação</th><th>Ações</th></tr>
+        <tr><?= th_ordem('instituicao', 'Instituição', $ordem, $dir) ?><?= th_ordem('cidade', 'Cidade', $ordem, $dir) ?><?= th_ordem('cnpj', 'CNPJ', $ordem, $dir) ?><?= th_ordem('enviado', 'Enviado em', $ordem, $dir) ?><?= th_ordem('situacao', 'Situação', $ordem, $dir) ?><th>Ações</th></tr>
         <?php foreach ($lista as $h): ?>
         <tr>
           <td><?= esc($h['razao_social']) ?><br><span class="cinza pequeno">Responsável: <?= esc($h['responsavel']) ?></span></td>
           <td><?= esc($h['cidade']) ?>/<?= esc($h['uf']) ?></td>
           <td><?= esc(formatar_cnpj($h['cnpj'])) ?></td>
-          <td><?= esc((new DateTimeImmutable($h['criado_em']))->format('d/m/Y H:i')) ?></td>
+          <td><?= esc(data_hora_br($h['criado_em'])) ?></td>
           <td><span class="tag <?= esc($classes[$h['status']] ?? '') ?>"><?= esc($rotulos[$h['status']] ?? $h['status']) ?></span></td>
           <td>
             <div class="acoes-linha">
@@ -149,5 +153,7 @@ $titulo = 'VidaDoadora — Requisições';
   janela.addEventListener('click', function (e) { if (e.target === janela) janela.close(); });   // clique fora fecha
 })();
 </script>
+
+<?php include 'rodape.php'; ?>
 </body>
 </html>

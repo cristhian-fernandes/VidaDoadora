@@ -9,9 +9,8 @@ if (!$eh_admin) {
 }
 
 $id = (int) ($_GET['id'] ?? 0);
-$sql = $pdo->prepare('SELECT documento_path FROM tb_hemocentros WHERE id_hemocentro = ?');
-$sql->execute([$id]);
-$caminho = $sql->fetchColumn();
+$sql = executar($con, 'SELECT documento_path FROM tb_hemocentros WHERE id_hemocentro = ?', [$id]);
+$caminho = coluna($sql);
 
 // Só o nome do arquivo conta, e ele precisa estar mesmo dentro da pasta de documentos.
 $pasta   = realpath(__DIR__ . '/privado/documentos');

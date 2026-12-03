@@ -10,7 +10,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 include __DIR__ . '/funcoes.php';
-include __DIR__ . '/conexao.php';
+include_once __DIR__ . '/conexao.php';
 
 function perguntar($texto) {
   echo $texto . ' ';
@@ -24,9 +24,8 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
   exit("E-mail inválido.\n");
 }
 
-$sql = $pdo->prepare('SELECT id_usuario, nome, perfil FROM tb_usuarios WHERE email = ?');
-$sql->execute([$email]);
-$existe = $sql->fetch();
+$sql = executar($con, 'SELECT id_usuario, nome, perfil FROM tb_usuarios WHERE email = ?', [$email]);
+$existe = linha($sql);
 
 if ($existe) {
   // conta já existe: só dá para promover uma conta de doador (nunca a de um hemocentro)
@@ -34,7 +33,7 @@ if ($existe) {
   if ($existe['perfil'] !== 'doador') exit("Essa conta é de hemocentro e não pode virar administrador.\n");
   $r = strtolower(perguntar('Já existe a conta de ' . $existe['nome'] . ' com esse e-mail. Promover a administrador? (s/n)'));
   if ($r !== 's') exit("Cancelado.\n");
-  $pdo->prepare("UPDATE tb_usuarios SET perfil = 'admin' WHERE id_usuario = ?")->execute([$existe['id_usuario']]);
+  executar($con, "UPDATE tb_usuarios SET perfil = 'admin' WHERE id_usuario = ?", [$existe['id_usuario']]);
   exit("Pronto: " . $email . " agora é administrador. Entre em login.php.\n");
 }
 
@@ -43,9 +42,8 @@ if (mb_strlen($nome) < 3) exit("Informe o nome.\n");
 
 $cpf = so_numeros(perguntar('CPF (o cadastro exige um CPF válido e único):'));
 if (!cpf_valido($cpf)) exit("CPF inválido.\n");
-$sql = $pdo->prepare('SELECT COUNT(*) FROM tb_usuarios WHERE cpf = ?');
-$sql->execute([$cpf]);
-if ((int) $sql->fetchColumn() > 0) exit("Já existe uma conta com esse CPF.\n");
+$sql = executar($con, 'SELECT COUNT(*) FROM tb_usuarios WHERE cpf = ?', [$cpf]);
+if ((int) coluna($sql) > 0) exit("Já existe uma conta com esse CPF.\n");
 
 $cidade = perguntar('Cidade:');
 if ($cidade === '') exit("Informe a cidade.\n");
@@ -53,8 +51,7 @@ if ($cidade === '') exit("Informe a cidade.\n");
 $senha = perguntar('Senha (mínimo 8 caracteres; ela aparece na tela enquanto você digita):');
 if (strlen($senha) < 8) exit("A senha deve ter pelo menos 8 caracteres.\n");
 
-$pdo->prepare("INSERT INTO tb_usuarios (nome, email, senha_hash, cpf, cidade, perfil, aceita_lembretes)
-               VALUES (?, ?, ?, ?, ?, 'admin', 0)")
-    ->execute([$nome, $email, password_hash($senha, PASSWORD_DEFAULT), $cpf, $cidade]);
+executar($con, "INSERT INTO tb_usuarios (nome, email, senha_hash, cpf, cidade, perfil, aceita_lembretes)
+               VALUES (?, ?, ?, ?, ?, 'admin', 0)", [$nome, $email, hash_senha($email, $senha), $cpf, $cidade]);
 
 echo "\nPronto: administrador criado. Entre em login.php com esse e-mail e senha.\n";

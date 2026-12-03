@@ -45,7 +45,7 @@ if (session_status() === PHP_SESSION_NONE) {
           <strong><?= htmlspecialchars($u['nome']) ?></strong>
           <span class="cinza pequeno"><?= $perfis[$u['perfil']] ?? '' ?></span>
         </div>
-        <a href="perfil.php">Meu perfil e foto</a>
+        <a href="perfil.php">Minha foto de perfil</a>
         <a href="configuracoes.php">Configurações</a>
         <?php if ($u['perfil'] === 'admin'): ?>
         <a href="admin.php">Painel do administrador</a>
